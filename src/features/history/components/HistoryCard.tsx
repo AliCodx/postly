@@ -4,6 +4,7 @@ import { getPlatformById, POST_TYPES } from '@/constants/platforms';
 import type { PublishedPost } from '@/features/posts/types/post.types';
 import { colors, layout, radius, spacing } from '@/theme/tokens';
 import type { PostType } from '@/types/global.types';
+import { formatTime24h } from '@/utils/editorial-helpers';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
@@ -22,14 +23,6 @@ function getTypeIcon(type: PostType): React.ComponentProps<typeof Ionicons>['nam
     case 'video':
       return 'videocam-outline';
   }
-}
-
-function formatTime24h(dateStr: string): string {
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return '--:--';
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
 }
 
 function getSummaryStatus(post: PublishedPost): {
@@ -146,7 +139,7 @@ export default function HistoryCard({ post, onPress }: HistoryCardProps) {
             gap: spacing.xs,
           }}
         >
-          <EditorialText variant="mono" color={colors.inkFaint}>
+          <EditorialText variant="mono" color={colors.inkMuted}>
             {formatTime24h(post.createdAt)}
           </EditorialText>
           <Ionicons

@@ -3,7 +3,6 @@ import EditorialPrimaryButton from '@/components/ui/EditorialPrimaryButton';
 import EditorialText from '@/components/ui/EditorialText';
 import EditorialTopBar from '@/components/ui/EditorialTopBar';
 import HairlineDivider from '@/components/ui/HairlineDivider';
-import { getPlatformById } from '@/constants/platforms';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useConnections } from '@/features/connections/hooks/useConnections';
 import PlatformSelector from '@/features/posts/components/PlatformSelector';
@@ -13,6 +12,7 @@ import { useCreatePost } from '@/features/posts/hooks/useCreatePost';
 import postService from '@/features/posts/services/post-service';
 import { colors, fonts, layout, radius, spacing } from '@/theme/tokens';
 import type { PlatformId } from '@/types/global.types';
+import { getEffectiveCharLimit, getInitials } from '@/utils/editorial-helpers';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -68,13 +68,10 @@ export default function CreatePostForm() {
     .filter((c) => c.status === 'active')
     .map((c) => c.platformId as PlatformId);
 
-  const minCharLimit = useMemo(() => {
-    if (selectedPlatforms.length === 0) return 2200;
-    const limits = selectedPlatforms
-      .map((id) => getPlatformById(id)?.charLimit)
-      .filter((l): l is number => typeof l === 'number');
-    return limits.length > 0 ? Math.min(...limits) : 2200;
-  }, [selectedPlatforms]);
+  const minCharLimit = useMemo(
+    () => getEffectiveCharLimit(selectedPlatforms),
+    [selectedPlatforms],
+  );
 
   const isOverLimit = caption.length > minCharLimit;
   const hasContent = Boolean(
@@ -83,6 +80,7 @@ export default function CreatePostForm() {
 
   const displayName =
     user?.displayName?.trim() || user?.email?.split('@')[0] || 'Creator';
+  const initials = getInitials(user?.displayName, user?.email);
 
   const captionError = isOverLimit
     ? `Caption exceeds the ${minCharLimit.toLocaleString()}-character limit for your selected channels.`
@@ -99,6 +97,13 @@ export default function CreatePostForm() {
     attemptedSubmit && selectedPlatforms.length === 0
       ? 'Select at least one connected channel.'
       : undefined;
+
+  const addMediaToolbarLabel =
+    postType === 'image'
+      ? '+ Photo'
+      : postType === 'short'
+        ? '+ Short'
+        : '+ Video';
 
   const handleAddHashtag = (tag: string) => {
     setCaption((prev) => {
@@ -205,10 +210,9 @@ export default function CreatePostForm() {
           hasContent ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Clear draft"
+              accessibilityLabel="Cancel draft"
               onPress={handleClear}
               disabled={isPublishing || savingDraft}
-              hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
               style={({ pressed }) => ({
                 minHeight: layout.touchMin,
                 justifyContent: 'center',
@@ -216,13 +220,13 @@ export default function CreatePostForm() {
               })}
             >
               <EditorialText variant="label" color={colors.inkMuted}>
-                Clear
+                Cancel
               </EditorialText>
             </Pressable>
           ) : (
             <EditorialText
               variant="h2"
-              style={{ fontFamily: fonts.headingBold, letterSpacing: -0.4 }}
+              style={{ fontFamily: fonts.headingBold, letterSpacing: -0.3 }}
             >
               Postly
             </EditorialText>
@@ -254,20 +258,54 @@ export default function CreatePostForm() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Author / destination line */}
+          {/* Author / audience row */}
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: spacing.md,
               paddingBottom: spacing.md,
             }}
           >
-            <EditorialText variant="meta" numberOfLines={1} style={{ flex: 1 }}>
-              {`Publishing as ${displayName} · `}
-              <EditorialText variant="mono">
-                {`${selectedPlatforms.length} selected`}
-              </EditorialText>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.md,
+                flex: 1,
+              }}
+            >
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: radius.sharp,
+                  backgroundColor: colors.inkPrimary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <EditorialText
+                  variant="label"
+                  color={colors.bgPrimary}
+                  style={{ fontFamily: fonts.headingBold }}
+                >
+                  {initials}
+                </EditorialText>
+              </View>
+              <View style={{ flex: 1 }}>
+                <EditorialText variant="bodyMedium" numberOfLines={1}>
+                  {displayName}
+                </EditorialText>
+                <EditorialText variant="meta" numberOfLines={1}>
+                  Cross-channel post
+                </EditorialText>
+              </View>
+            </View>
+
+            <EditorialText variant="mono" color={colors.inkMuted}>
+              {`${selectedPlatforms.length} selected`}
             </EditorialText>
           </View>
 
@@ -314,6 +352,7 @@ export default function CreatePostForm() {
               Caption
             </EditorialText>
             <TextInput
+              accessibilityLabel="Post caption"
               value={caption}
               onChangeText={(text) => {
                 setCaption(text);
@@ -347,6 +386,7 @@ export default function CreatePostForm() {
                 fontSize: 16,
                 lineHeight: 24,
                 color: colors.inkPrimary,
+                ...(Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : {}),
               }}
             />
 
@@ -360,52 +400,37 @@ export default function CreatePostForm() {
               </EditorialText>
             ) : null}
 
-            {/* Quick tags */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{
+            {/* Non-clipping editorial quick tags */}
+            <View
+              style={{
                 flexDirection: 'row',
+                flexWrap: 'wrap',
                 alignItems: 'center',
+                columnGap: spacing.md,
                 marginTop: spacing.xs,
               }}
             >
-              <EditorialText
-                variant="meta"
-                color={colors.inkMuted}
-                style={{ marginRight: spacing.xs }}
-              >
-                Tags:
+              <EditorialText variant="meta" color={colors.inkMuted}>
+                Quick tags:
               </EditorialText>
-              {PRESET_HASHTAGS.map((tag, index) => (
-                <View
+              {PRESET_HASHTAGS.map((tag) => (
+                <Pressable
                   key={tag}
-                  style={{ flexDirection: 'row', alignItems: 'center' }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add ${tag}`}
+                  onPress={() => handleAddHashtag(tag)}
+                  style={({ pressed }) => ({
+                    minHeight: layout.touchMin,
+                    justifyContent: 'center',
+                    opacity: pressed ? 0.55 : 1,
+                  })}
                 >
-                  {index > 0 ? (
-                    <EditorialText variant="meta" color={colors.inkFaint}>
-                      {' · '}
-                    </EditorialText>
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add ${tag}`}
-                    onPress={() => handleAddHashtag(tag)}
-                    style={({ pressed }) => ({
-                      minHeight: layout.touchMin,
-                      paddingHorizontal: spacing.xs,
-                      justifyContent: 'center',
-                      opacity: pressed ? 0.55 : 1,
-                    })}
-                  >
-                    <EditorialText variant="label" color={colors.inkPrimary}>
-                      {tag}
-                    </EditorialText>
-                  </Pressable>
-                </View>
+                  <EditorialText variant="label" color={colors.inkPrimary}>
+                    {tag}
+                  </EditorialText>
+                </Pressable>
               ))}
-            </ScrollView>
+            </View>
           </View>
 
           <HairlineDivider style={{ marginBottom: spacing.base }} />
@@ -479,7 +504,7 @@ export default function CreatePostForm() {
                 onPress={() => void handlePickMedia()}
                 disabled={pickingMedia}
                 style={({ pressed }) => ({
-                  minHeight: 72,
+                  minHeight: 68,
                   borderWidth: layout.borderWidth,
                   borderColor: mediaError
                     ? colors.accent
@@ -496,22 +521,11 @@ export default function CreatePostForm() {
                 {pickingMedia ? (
                   <ActivityIndicator size="small" color={colors.accent} />
                 ) : (
-                  <View
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: radius.sharp,
-                      backgroundColor: colors.inkPrimary,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Ionicons
-                      name={postType === 'image' ? 'image-outline' : 'videocam-outline'}
-                      size={20}
-                      color={colors.bgPrimary}
-                    />
-                  </View>
+                  <Ionicons
+                    name={postType === 'image' ? 'image-outline' : 'videocam-outline'}
+                    size={22}
+                    color={colors.inkPrimary}
+                  />
                 )}
                 <View style={{ flex: 1 }}>
                   <EditorialText variant="bodyMedium">
@@ -576,7 +590,7 @@ export default function CreatePostForm() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Add media"
+              accessibilityLabel={addMediaToolbarLabel}
               onPress={() => void handlePickMedia()}
               disabled={pickingMedia || isPublishing}
               style={({ pressed }) => ({
@@ -587,8 +601,12 @@ export default function CreatePostForm() {
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Ionicons name="image-outline" size={18} color={colors.inkPrimary} />
-              <EditorialText variant="label">+ Media</EditorialText>
+              <Ionicons
+                name={postType === 'image' ? 'image-outline' : 'videocam-outline'}
+                size={18}
+                color={colors.inkPrimary}
+              />
+              <EditorialText variant="label">{addMediaToolbarLabel}</EditorialText>
             </Pressable>
 
             <Pressable

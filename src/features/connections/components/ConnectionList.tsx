@@ -8,18 +8,21 @@ import { PLATFORMS } from '@/constants/platforms';
 import ConnectionCard from '@/features/connections/components/ConnectionCard';
 import { useConnections } from '@/features/connections/hooks/useConnections';
 import { colors, fonts, layout, radius, spacing } from '@/theme/tokens';
+import {
+  filterPlatformsByQuery,
+  type ConnectionFilter,
+} from '@/utils/editorial-helpers';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import {
-    ActivityIndicator,
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  TextInput,
+  View,
 } from 'react-native';
-
-type ConnectionFilter = 'all' | 'connected' | 'available';
 
 export default function ConnectionList() {
   const {
@@ -45,24 +48,10 @@ export default function ConnectionList() {
     (c) => c.status === 'active',
   ).length;
 
-  const filteredPlatforms = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    return PLATFORMS.filter((platform) => {
-      const connection = getConnection(platform.id);
-      const isActive = connection?.status === 'active';
-
-      if (filter === 'connected' && !isActive) return false;
-      if (filter === 'available' && isActive) return false;
-
-      if (!query) return true;
-
-      const nameMatch = platform.name.toLowerCase().includes(query);
-      const accountMatch =
-        connection?.accountName?.toLowerCase().includes(query) ?? false;
-      return nameMatch || accountMatch;
-    });
-  }, [filter, getConnection, searchQuery]);
+  const filteredPlatforms = useMemo(
+    () => filterPlatformsByQuery(PLATFORMS, getConnection, filter, searchQuery),
+    [filter, getConnection, searchQuery],
+  );
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -142,15 +131,16 @@ export default function ConnectionList() {
             <Ionicons
               name="search-outline"
               size={18}
-              color={colors.inkFaint}
+              color={colors.inkMuted}
               style={{ marginRight: spacing.sm }}
             />
             <TextInput
+              accessibilityLabel="Search channels or accounts"
               value={searchQuery}
               onChangeText={setSearchQuery}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              placeholder="Search platforms or accounts..."
+              placeholder="Search channels or accounts..."
               placeholderTextColor={colors.inkFaint}
               selectionColor={colors.accent}
               autoCapitalize="none"
@@ -161,6 +151,7 @@ export default function ConnectionList() {
                 fontSize: 15,
                 color: colors.inkPrimary,
                 paddingVertical: spacing.sm,
+                ...(Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : {}),
               }}
             />
             {searchQuery.length > 0 ? (

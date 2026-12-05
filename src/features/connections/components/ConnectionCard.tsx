@@ -11,12 +11,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    Pressable,
-    ScrollView,
-    View,
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -50,6 +49,7 @@ export default function ConnectionCard({
   const insets = useSafeAreaInsets();
   const [pageModalVisible, setPageModalVisible] = useState(false);
   const [switchingPageId, setSwitchingPageId] = useState<string | null>(null);
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
 
   const isActive = connection?.status === 'active';
   const isExpired = connection?.status === 'expired';
@@ -61,15 +61,9 @@ export default function ConnectionCard({
     pages.length > 1 &&
     Boolean(onSelectFacebookPage);
 
-  const confirmDisconnect = () => {
-    Alert.alert(
-      `Disconnect ${platform.name}`,
-      `Are you sure you want to disconnect ${connection?.accountName || platform.name}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Disconnect', style: 'destructive', onPress: onDisconnect },
-      ],
-    );
+  const handleConfirmDisconnect = () => {
+    setConfirmingDisconnect(false);
+    onDisconnect();
   };
 
   const handleChoosePage = async (pageId: string) => {
@@ -90,8 +84,8 @@ export default function ConnectionCard({
   const subtitleLine = isActive
     ? `${connection?.accountName || platform.name} · Connected`
     : isExpired
-      ? `${connection?.accountName || platform.name} · Session expired`
-      : `Not connected · ${supportedFormats}`;
+      ? `${connection?.accountName || platform.name} · Expired`
+      : supportedFormats;
 
   const showInlineActionRow = !isConnecting && (canSwitchPage || isExpired);
 
@@ -101,7 +95,7 @@ export default function ConnectionCard({
         style={{
           paddingHorizontal: spacing.screen,
           paddingVertical: 14,
-          minHeight: 72,
+          minHeight: 68,
           backgroundColor: colors.bgPrimary,
         }}
       >
@@ -138,7 +132,7 @@ export default function ConnectionCard({
             ) : null}
           </View>
 
-          {/* Center: name + 1-line unboxed metadata */}
+          {/* Center: name + concise 1-line unboxed metadata */}
           <View style={{ flex: 1 }}>
             <EditorialText variant="title" numberOfLines={1}>
               {platform.name}
@@ -170,7 +164,7 @@ export default function ConnectionCard({
               <EditorialOutlineButton
                 title="Disconnect"
                 size="md"
-                onPress={confirmDisconnect}
+                onPress={() => setConfirmingDisconnect((prev) => !prev)}
                 style={{ paddingHorizontal: spacing.base }}
               />
             ) : (
@@ -203,7 +197,7 @@ export default function ConnectionCard({
                 <EditorialOutlineButton
                   title="Disconnect"
                   size="md"
-                  onPress={confirmDisconnect}
+                  onPress={() => setConfirmingDisconnect((prev) => !prev)}
                   style={{ flex: 1 }}
                 />
               </>
@@ -218,11 +212,42 @@ export default function ConnectionCard({
                 <EditorialOutlineButton
                   title="Disconnect"
                   size="md"
-                  onPress={confirmDisconnect}
+                  onPress={() => setConfirmingDisconnect((prev) => !prev)}
                   style={{ flex: 1 }}
                 />
               </>
             )}
+          </View>
+        ) : null}
+
+        {/* Inline cross-platform Disconnect confirmation strip */}
+        {confirmingDisconnect ? (
+          <View
+            style={{
+              marginTop: spacing.md,
+              padding: spacing.md,
+              backgroundColor: colors.bgSubtle,
+              borderWidth: layout.borderWidth,
+              borderColor: colors.borderStrong,
+              borderRadius: radius.sharp,
+              gap: spacing.md,
+            }}
+          >
+            <EditorialText variant="secondary">
+              {`Disconnect ${connection?.accountName || platform.name} from Postly?`}
+            </EditorialText>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <EditorialOutlineButton
+                title="Cancel"
+                onPress={() => setConfirmingDisconnect(false)}
+                style={{ flex: 1 }}
+              />
+              <EditorialPrimaryButton
+                title="Disconnect"
+                onPress={handleConfirmDisconnect}
+                style={{ flex: 1 }}
+              />
+            </View>
           </View>
         ) : null}
 

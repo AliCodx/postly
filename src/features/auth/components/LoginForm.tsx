@@ -5,6 +5,7 @@ import EditorialPrimaryButton from '@/components/ui/EditorialPrimaryButton';
 import EditorialText from '@/components/ui/EditorialText';
 import EditorialTopBar from '@/components/ui/EditorialTopBar';
 import HairlineDivider from '@/components/ui/HairlineDivider';
+import { GoogleMark } from '@/components/ui/PlatformIcon';
 import ScreenWrapper from '@/components/ui/ScreenWrapper';
 import authService from '@/features/auth/services/auth-service';
 import type { LoginFormValues } from '@/features/auth/types/auth.types';
@@ -14,11 +15,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
 } from 'react-native';
 
 export default function LoginForm() {
@@ -128,9 +129,7 @@ export default function LoginForm() {
               loading={googleLoading}
               disabled={loading}
               onPress={() => void handleGoogleLogin()}
-              leftSlot={
-                <Ionicons name="logo-google" size={18} color={colors.inkPrimary} />
-              }
+              leftSlot={<GoogleMark size={18} color={colors.inkPrimary} />}
             />
 
             {/* Quiet hairline divider */}
@@ -193,13 +192,12 @@ export default function LoginForm() {
                   labelRight={
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Forgot password"
+                      accessibilityLabel="Forgot password?"
                       onPress={handleOpenForgotPassword}
                       disabled={busy}
+                      hitSlop={{ top: 14, bottom: 14, left: 10, right: 6 }}
                       style={({ pressed }) => ({
-                        minHeight: layout.touchMin,
                         justifyContent: 'center',
-                        marginVertical: -14,
                         opacity: pressed ? 0.65 : 1,
                       })}
                     >

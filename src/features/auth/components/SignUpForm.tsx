@@ -5,39 +5,23 @@ import EditorialPrimaryButton from '@/components/ui/EditorialPrimaryButton';
 import EditorialText from '@/components/ui/EditorialText';
 import EditorialTopBar from '@/components/ui/EditorialTopBar';
 import HairlineDivider from '@/components/ui/HairlineDivider';
+import { GoogleMark } from '@/components/ui/PlatformIcon';
 import ScreenWrapper from '@/components/ui/ScreenWrapper';
 import authService from '@/features/auth/services/auth-service';
 import type { SignUpFormValues } from '@/features/auth/types/auth.types';
 import { colors, layout, spacing } from '@/theme/tokens';
+import { getPasswordHint } from '@/utils/editorial-helpers';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
 } from 'react-native';
-
-function getPasswordHint(password: string): string {
-  if (!password) {
-    return 'Minimum 6 characters. Mix letters and numbers for stronger security.';
-  }
-  if (password.length < 6) {
-    return `${6 - password.length} more character${6 - password.length === 1 ? '' : 's'} required.`;
-  }
-  const hasNumber = /\d/.test(password);
-  const hasSymbol = /[^A-Za-z0-9]/.test(password);
-  if (password.length >= 10 && hasNumber && hasSymbol) {
-    return 'Strong password.';
-  }
-  if (password.length >= 8 && (hasNumber || hasSymbol)) {
-    return 'Good length. Add a symbol or number if you like.';
-  }
-  return 'Meets minimum length. 8+ characters recommended.';
-}
 
 export default function SignUpForm() {
   const {
@@ -133,9 +117,7 @@ export default function SignUpForm() {
               loading={googleLoading}
               disabled={loading}
               onPress={() => void handleGoogleSignUp()}
-              leftSlot={
-                <Ionicons name="logo-google" size={18} color={colors.inkPrimary} />
-              }
+              leftSlot={<GoogleMark size={18} color={colors.inkPrimary} />}
             />
 
             <View

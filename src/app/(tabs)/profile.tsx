@@ -20,15 +20,7 @@ import authService from '@/features/auth/services/auth-service';
 import { useConnections } from '@/features/connections/hooks/useConnections';
 import { useHistory } from '@/features/history/hooks/useHistory';
 import { colors, fonts, layout, radius, spacing } from '@/theme/tokens';
-
-function getInitials(name?: string | null, email?: string | null): string {
-  const source = name?.trim() || email?.split('@')[0] || 'P';
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
+import { getInitials } from '@/utils/editorial-helpers';
 
 export default function ProfileScreen() {
   const { user, loading: authLoading } = useAuth();
@@ -59,7 +51,7 @@ export default function ProfileScreen() {
 
   const hasPasswordProvider = useMemo(
     () =>
-      user?.providerData.some((p) => p.providerId === 'password') ?? true,
+      user?.providerData.some((p) => p.providerId === 'password') ?? false,
     [user],
   );
 
@@ -71,14 +63,16 @@ export default function ProfileScreen() {
 
   const displayName =
     user?.displayName?.trim() || user?.email?.split('@')[0] || 'Creator';
-  const email = user?.email || 'No email on file';
+  const email = user?.email || 'Not signed in';
   const initials = getInitials(user?.displayName, user?.email);
 
-  const providerSummary = hasGoogleProvider && hasPasswordProvider
-    ? 'Google and email account'
-    : hasGoogleProvider
-      ? 'Signed in with Google'
-      : 'Email and password account';
+  const providerSummary = !user
+    ? 'Sign in to sync channels and publishing history'
+    : hasGoogleProvider && hasPasswordProvider
+      ? 'Google and email account'
+      : hasGoogleProvider
+        ? 'Signed in with Google'
+        : 'Email and password account';
 
   const handleSignOut = async () => {
     setSignOutError(undefined);
@@ -98,11 +92,7 @@ export default function ProfileScreen() {
   if (authLoading) {
     return (
       <ScreenWrapper>
-        <EditorialTopBar
-          title="Profile"
-          borderVariant="strong"
-          right={<EditorialText variant="mono">v1.0.0</EditorialText>}
-        />
+        <EditorialTopBar title="Profile" borderVariant="strong" />
         <View
           style={{
             flex: 1,
@@ -120,11 +110,7 @@ export default function ProfileScreen() {
 
   return (
     <ScreenWrapper>
-      <EditorialTopBar
-        title="Profile"
-        borderVariant="strong"
-        right={<EditorialText variant="mono">v1.0.0</EditorialText>}
-      />
+      <EditorialTopBar title="Profile" borderVariant="strong" />
 
       <ScrollView
         style={{ flex: 1 }}
@@ -192,14 +178,19 @@ export default function ProfileScreen() {
               borderBottomColor: colors.borderHairline,
             }}
           >
-            <View
-              style={{
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Total posts: ${stats.totalPosts}`}
+              onPress={() => router.push('/(tabs)/history' as const)}
+              style={({ pressed }) => ({
                 flex: 1,
+                minHeight: 84,
                 paddingHorizontal: spacing.screen,
                 paddingVertical: spacing.base,
                 borderRightWidth: layout.borderWidth,
                 borderRightColor: colors.borderHairline,
-              }}
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+              })}
             >
               <EditorialText variant="monoStat">
                 {historyLoading ? '—' : stats.totalPosts}
@@ -207,13 +198,18 @@ export default function ProfileScreen() {
               <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
                 Total posts
               </EditorialText>
-            </View>
-            <View
-              style={{
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Connected channels: ${stats.connectedCount}`}
+              onPress={() => router.push('/(tabs)/connections' as const)}
+              style={({ pressed }) => ({
                 flex: 1,
+                minHeight: 84,
                 paddingHorizontal: spacing.screen,
                 paddingVertical: spacing.base,
-              }}
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+              })}
             >
               <EditorialText variant="monoStat">
                 {connectionsLoading ? '—' : stats.connectedCount}
@@ -221,18 +217,23 @@ export default function ProfileScreen() {
               <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
                 Connected channels
               </EditorialText>
-            </View>
+            </Pressable>
           </View>
 
           <View style={{ flexDirection: 'row' }}>
-            <View
-              style={{
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Saved drafts: ${stats.draftCount}`}
+              onPress={() => router.push('/(tabs)/history' as const)}
+              style={({ pressed }) => ({
                 flex: 1,
+                minHeight: 84,
                 paddingHorizontal: spacing.screen,
                 paddingVertical: spacing.base,
                 borderRightWidth: layout.borderWidth,
                 borderRightColor: colors.borderHairline,
-              }}
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+              })}
             >
               <EditorialText variant="monoStat">
                 {historyLoading ? '—' : stats.draftCount}
@@ -240,13 +241,18 @@ export default function ProfileScreen() {
               <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
                 Saved drafts
               </EditorialText>
-            </View>
-            <View
-              style={{
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Failed targets: ${stats.failedCount}`}
+              onPress={() => router.push('/(tabs)/history' as const)}
+              style={({ pressed }) => ({
                 flex: 1,
+                minHeight: 84,
                 paddingHorizontal: spacing.screen,
                 paddingVertical: spacing.base,
-              }}
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+              })}
             >
               <EditorialText
                 variant="monoStat"
@@ -261,7 +267,7 @@ export default function ProfileScreen() {
               <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
                 Failed targets
               </EditorialText>
-            </View>
+            </Pressable>
           </View>
         </View>
 
@@ -354,83 +360,115 @@ export default function ProfileScreen() {
           </>
         ) : null}
 
-        {/* Sign out row with inline confirmation */}
-        <View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            onPress={() => setConfirmingSignOut((prev) => !prev)}
-            disabled={signingOut}
-            style={({ pressed }) => ({
-              minHeight: 58,
-              paddingHorizontal: spacing.screen,
-              paddingVertical: spacing.md,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-            })}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <Ionicons
-                name="log-out-outline"
-                size={20}
-                color={colors.accent}
-              />
-              <EditorialText variant="bodyMedium" color={colors.accent}>
-                Sign out
-              </EditorialText>
-            </View>
-            <Ionicons
-              name={confirmingSignOut ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={colors.inkFaint}
-            />
-          </Pressable>
-
-          {confirmingSignOut ? (
-            <View
-              style={{
+        {/* Auth action row: Sign in (if unauthenticated) or Sign out with inline confirmation */}
+        {!user ? (
+          <View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign in"
+              onPress={() => router.replace('/(auth)/login' as const)}
+              style={({ pressed }) => ({
+                minHeight: 58,
                 paddingHorizontal: spacing.screen,
-                paddingBottom: spacing.base,
-                paddingTop: spacing.sm,
-                backgroundColor: colors.bgSubtle,
-                borderTopWidth: layout.borderWidth,
-                borderTopColor: colors.borderHairline,
-                gap: spacing.md,
-              }}
+                paddingVertical: spacing.md,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+              })}
             >
-              <EditorialText variant="secondary">
-                Sign out of Postly on this device?
-              </EditorialText>
-
-              {signOutError ? (
-                <EditorialNotice
-                  tone="error"
-                  message={signOutError}
-                  onDismiss={() => setSignOutError(undefined)}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                <Ionicons
+                  name="log-in-outline"
+                  size={20}
+                  color={colors.accent}
                 />
-              ) : null}
-
-              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                <EditorialOutlineButton
-                  title="Cancel"
-                  disabled={signingOut}
-                  onPress={() => setConfirmingSignOut(false)}
-                  style={{ flex: 1 }}
-                />
-                <EditorialPrimaryButton
-                  title="Sign out"
-                  loading={signingOut}
-                  onPress={() => void handleSignOut()}
-                  style={{ flex: 1 }}
-                />
+                <EditorialText variant="bodyMedium" color={colors.accent}>
+                  Sign in
+                </EditorialText>
               </View>
-            </View>
-          ) : null}
+              <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
+            </Pressable>
+            <HairlineDivider />
+          </View>
+        ) : (
+          <View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+              onPress={() => setConfirmingSignOut((prev) => !prev)}
+              disabled={signingOut}
+              style={({ pressed }) => ({
+                minHeight: 58,
+                paddingHorizontal: spacing.screen,
+                paddingVertical: spacing.md,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+              })}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                <Ionicons
+                  name="log-out-outline"
+                  size={20}
+                  color={colors.accent}
+                />
+                <EditorialText variant="bodyMedium" color={colors.accent}>
+                  Sign out
+                </EditorialText>
+              </View>
+              <Ionicons
+                name={confirmingSignOut ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={colors.inkFaint}
+              />
+            </Pressable>
 
-          <HairlineDivider />
-        </View>
+            {confirmingSignOut ? (
+              <View
+                style={{
+                  paddingHorizontal: spacing.screen,
+                  paddingBottom: spacing.base,
+                  paddingTop: spacing.sm,
+                  backgroundColor: colors.bgSubtle,
+                  borderTopWidth: layout.borderWidth,
+                  borderTopColor: colors.borderHairline,
+                  gap: spacing.md,
+                }}
+              >
+                <EditorialText variant="secondary">
+                  Sign out of Postly on this device?
+                </EditorialText>
+
+                {signOutError ? (
+                  <EditorialNotice
+                    tone="error"
+                    message={signOutError}
+                    onDismiss={() => setSignOutError(undefined)}
+                  />
+                ) : null}
+
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  <EditorialOutlineButton
+                    title="Cancel"
+                    disabled={signingOut}
+                    onPress={() => setConfirmingSignOut(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <EditorialPrimaryButton
+                    title="Sign out"
+                    loading={signingOut}
+                    onPress={() => void handleSignOut()}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </View>
+            ) : null}
+
+            <HairlineDivider />
+          </View>
+        )}
       </ScrollView>
     </ScreenWrapper>
   );

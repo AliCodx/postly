@@ -1,3 +1,4 @@
+import EditorialNotice from '@/components/ui/EditorialNotice';
 import EditorialOutlineButton from '@/components/ui/EditorialOutlineButton';
 import EditorialPrimaryButton from '@/components/ui/EditorialPrimaryButton';
 import EditorialText from '@/components/ui/EditorialText';
@@ -13,7 +14,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Modal,
   Pressable,
@@ -49,7 +49,7 @@ function formatHeaderMeta(post: PublishedPost): string {
   if (Number.isNaN(d.getTime())) {
     return typeMeta?.shortLabel ?? post.type;
   }
-  const datePart = d.toLocaleDateString(undefined, {
+  const datePart = d.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
@@ -66,6 +66,8 @@ export default function PostDetailModal({
   onRetry,
 }: PostDetailModalProps) {
   const [retrying, setRetrying] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [actionError, setActionError] = useState<string | undefined>();
   const insets = useSafeAreaInsets();
 
   if (!post) return null;
@@ -74,38 +76,31 @@ export default function PostDetailModal({
     .filter((pp) => pp.status === 'failed' && typeof pp.id === 'string')
     .map((pp) => pp.id as string);
 
-  const handleDuplicate = () => {
+  const handleClose = () => {
+    setConfirmingDelete(false);
+    setActionError(undefined);
     onClose();
+  };
+
+  const handleDuplicate = () => {
+    handleClose();
     router.push('/(tabs)' as const);
   };
 
-  const handleConfirmDelete = () => {
+  const handleDeleteConfirmed = () => {
     if (!onDelete) return;
-    Alert.alert(
-      'Delete post record',
-      'This removes the record and uploaded media from your Postly history. Posts already live on social platforms remain unaffected.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            onDelete(post.id);
-            onClose();
-          },
-        },
-      ],
-    );
+    onDelete(post.id);
+    handleClose();
   };
 
   const handleRetryFailed = async () => {
     if (!onRetry || failedTargetIds.length === 0) return;
+    setActionError(undefined);
     setRetrying(true);
     try {
       await onRetry(post.id, failedTargetIds);
     } catch (e) {
-      Alert.alert(
-        'Retry failed',
+      setActionError(
         e instanceof Error ? e.message : 'Could not retry failed channels.',
       );
     } finally {
@@ -114,8 +109,9 @@ export default function PostDetailModal({
   };
 
   const handleOpenExternal = (url: string) => {
+    setActionError(undefined);
     void Linking.openURL(url).catch(() => {
-      Alert.alert('Cannot open link', url);
+      setActionError(`Could not open external link: ${url}`);
     });
   };
 
@@ -124,7 +120,7 @@ export default function PostDetailModal({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View
         style={{
@@ -162,7 +158,7 @@ export default function PostDetailModal({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close details"
-              onPress={onClose}
+              onPress={handleClose}
               style={({ pressed }) => ({
                 minWidth: layout.touchMin,
                 minHeight: layout.touchMin,
@@ -184,6 +180,15 @@ export default function PostDetailModal({
               paddingBottom: spacing.lg,
             }}
           >
+            {actionError ? (
+              <EditorialNotice
+                tone="error"
+                message={actionError}
+                onDismiss={() => setActionError(undefined)}
+                style={{ marginBottom: spacing.base }}
+              />
+            ) : null}
+
             {/* Sharp-edged media preview */}
             {post.mediaUri ? (
               <View
@@ -344,7 +349,34 @@ export default function PostDetailModal({
               gap: spacing.sm,
             }}
           >
-            {onRetry && failedTargetIds.length > 0 && onDelete ? (
+            {confirmingDelete ? (
+              <View
+                style={{
+                  padding: spacing.md,
+                  backgroundColor: colors.bgSubtle,
+                  borderWidth: layout.borderWidth,
+                  borderColor: colors.borderStrong,
+                  borderRadius: radius.sharp,
+                  gap: spacing.md,
+                }}
+              >
+                <EditorialText variant="secondary">
+                  Delete this post record and its uploaded media from your Postly history? Posts already live on social platforms remain unaffected.
+                </EditorialText>
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  <EditorialOutlineButton
+                    title="Cancel"
+                    onPress={() => setConfirmingDelete(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <EditorialPrimaryButton
+                    title="Delete record"
+                    onPress={handleDeleteConfirmed}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </View>
+            ) : onRetry && failedTargetIds.length > 0 && onDelete ? (
               <>
                 <EditorialPrimaryButton
                   title="Retry failed"
@@ -355,7 +387,7 @@ export default function PostDetailModal({
                   <EditorialOutlineButton
                     title="Delete"
                     tone="accent"
-                    onPress={handleConfirmDelete}
+                    onPress={() => setConfirmingDelete(true)}
                     style={{ flex: 1 }}
                   />
                   <EditorialOutlineButton
@@ -371,7 +403,7 @@ export default function PostDetailModal({
                   <EditorialOutlineButton
                     title="Delete"
                     tone="accent"
-                    onPress={handleConfirmDelete}
+                    onPress={() => setConfirmingDelete(true)}
                   />
                 ) : null}
 

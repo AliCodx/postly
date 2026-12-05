@@ -36,23 +36,75 @@ export default function EditorialOutlineButton({
   const textColor =
     tone === 'accent' ? colors.accent : colors.inkPrimary;
 
+  if (isCompact) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        disabled={isDisabled}
+        style={[
+          {
+            minHeight: layout.touchMin,
+            justifyContent: 'center',
+            opacity: isDisabled ? 0.45 : 1,
+          },
+          style,
+        ]}
+        {...props}
+      >
+        {({ pressed }) => (
+          <View
+            style={{
+              minHeight: 38,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.sharp,
+              borderWidth: layout.borderWidth,
+              borderColor,
+              backgroundColor:
+                pressed && !isDisabled ? colors.bgRecessed : colors.bgPrimary,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: spacing.sm,
+            }}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color={textColor} />
+            ) : (
+              <>
+                {leftSlot}
+                <EditorialText
+                  variant="label"
+                  color={textColor}
+                  numberOfLines={1}
+                >
+                  {title}
+                </EditorialText>
+              </>
+            )}
+          </View>
+        )}
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
-      hitSlop={isCompact ? { top: 6, bottom: 6, left: 6, right: 6 } : undefined}
       style={({ pressed }) => [
         {
-          minHeight: isCompact ? 40 : layout.touchMin,
-          paddingHorizontal: isCompact ? spacing.md : spacing.base,
-          paddingVertical: isCompact ? spacing.sm : spacing.md,
+          minHeight: layout.touchMin,
+          paddingHorizontal: spacing.base,
+          paddingVertical: spacing.md,
           borderRadius: radius.sharp,
           borderWidth: layout.borderWidth,
           borderColor,
           backgroundColor:
-            pressed && !isDisabled ? colors.bgSubtle : colors.bgPrimary,
+            pressed && !isDisabled ? colors.bgRecessed : colors.bgPrimary,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -68,8 +120,9 @@ export default function EditorialOutlineButton({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {leftSlot}
           <EditorialText
-            variant={isCompact ? 'label' : 'bodyMedium'}
+            variant="bodyMedium"
             color={textColor}
+            numberOfLines={1}
           >
             {title}
           </EditorialText>

@@ -1,6 +1,7 @@
 import {
   ActivityIndicator,
   Pressable,
+  View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -26,18 +27,63 @@ export default function EditorialPrimaryButton({
   const isDisabled = Boolean(disabled || loading);
   const isCompact = size === 'compact';
 
+  if (isCompact) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        disabled={isDisabled}
+        style={[
+          {
+            minHeight: layout.touchMin,
+            justifyContent: 'center',
+            opacity: isDisabled ? 0.45 : 1,
+          },
+          style,
+        ]}
+        {...props}
+      >
+        {({ pressed }) => (
+          <View
+            style={{
+              minHeight: 38,
+              paddingHorizontal: spacing.base,
+              borderRadius: radius.sharp,
+              backgroundColor:
+                pressed && !isDisabled ? colors.accentPressed : colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color={colors.onAccent} />
+            ) : (
+              <EditorialText
+                variant="label"
+                color={colors.onAccent}
+                numberOfLines={1}
+              >
+                {title}
+              </EditorialText>
+            )}
+          </View>
+        )}
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
-      hitSlop={isCompact ? { top: 6, bottom: 6, left: 6, right: 6 } : undefined}
       style={({ pressed }) => [
         {
-          minHeight: isCompact ? 40 : layout.touchMin,
-          paddingHorizontal: isCompact ? spacing.base : spacing.lg,
-          paddingVertical: isCompact ? spacing.sm : spacing.md,
+          minHeight: layout.touchMin,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.md,
           borderRadius: radius.sharp,
           backgroundColor:
             pressed && !isDisabled ? colors.accentPressed : colors.accent,
@@ -53,8 +99,9 @@ export default function EditorialPrimaryButton({
         <ActivityIndicator size="small" color={colors.onAccent} />
       ) : (
         <EditorialText
-          variant={isCompact ? 'label' : 'bodyMedium'}
+          variant="bodyMedium"
           color={colors.onAccent}
+          numberOfLines={1}
         >
           {title}
         </EditorialText>

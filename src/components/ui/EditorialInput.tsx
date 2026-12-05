@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
+  Platform,
   TextInput,
   View,
   type StyleProp,
@@ -28,6 +29,7 @@ export default function EditorialInput({
   style,
   onFocus,
   onBlur,
+  accessibilityLabel,
   ...props
 }: EditorialInputProps) {
   const [focused, setFocused] = useState(false);
@@ -66,6 +68,7 @@ export default function EditorialInput({
         }}
       >
         <TextInput
+          accessibilityLabel={accessibilityLabel ?? label}
           placeholderTextColor={colors.inkFaint}
           selectionColor={colors.accent}
           onFocus={(e) => {
@@ -86,6 +89,7 @@ export default function EditorialInput({
               fontSize: 15,
               lineHeight: 20,
               color: colors.inkPrimary,
+              ...(Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : {}),
             },
             style,
           ]}
