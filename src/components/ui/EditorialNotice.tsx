@@ -82,12 +82,10 @@ export default function EditorialNotice({
           accessibilityRole="button"
           accessibilityLabel="Dismiss notice"
           onPress={onDismiss}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={({ pressed }) => ({
-            minWidth: layout.touchMin,
-            minHeight: layout.touchMin,
-            marginTop: -spacing.md,
-            marginRight: -spacing.md,
-            marginBottom: -spacing.md,
+            minWidth: 32,
+            minHeight: 32,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.5 : 1,

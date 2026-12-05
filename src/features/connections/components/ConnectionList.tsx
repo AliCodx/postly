@@ -143,6 +143,7 @@ export default function ConnectionList() {
               placeholder="Search channels or accounts..."
               placeholderTextColor={colors.inkFaint}
               selectionColor={colors.accent}
+              underlineColorAndroid="transparent"
               autoCapitalize="none"
               style={{
                 flex: 1,
@@ -150,7 +151,11 @@ export default function ConnectionList() {
                 fontFamily: fonts.bodyRegular,
                 fontSize: 15,
                 color: colors.inkPrimary,
-                paddingVertical: spacing.sm,
+                backgroundColor: 'transparent',
+                paddingVertical: Platform.OS === 'android' ? 0 : spacing.sm,
+                ...(Platform.OS === 'android'
+                  ? { includeFontPadding: false, textAlignVertical: 'center' as const }
+                  : {}),
                 ...(Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : {}),
               }}
             />

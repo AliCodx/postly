@@ -1,4 +1,4 @@
-import { Text, type TextProps } from 'react-native';
+import { Platform, Text, type TextProps } from 'react-native';
 import { typography, type TypographyVariant } from '@/theme/tokens';
 
 export interface EditorialTextProps extends TextProps {
@@ -14,7 +14,12 @@ export default function EditorialText({
 }: EditorialTextProps) {
   return (
     <Text
-      style={[typography[variant], color ? { color } : undefined, style]}
+      style={[
+        typography[variant],
+        Platform.OS === 'android' ? { includeFontPadding: false } : undefined,
+        color ? { color } : undefined,
+        style,
+      ]}
       {...props}
     />
   );

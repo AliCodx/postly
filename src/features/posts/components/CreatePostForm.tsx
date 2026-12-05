@@ -246,7 +246,7 @@ export default function CreatePostForm() {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
           style={{ flex: 1 }}
@@ -370,6 +370,7 @@ export default function CreatePostForm() {
               }
               placeholderTextColor={colors.inkFaint}
               selectionColor={colors.accent}
+              underlineColorAndroid="transparent"
               style={{
                 minHeight: 132,
                 borderRadius: radius.sharp,
@@ -386,6 +387,7 @@ export default function CreatePostForm() {
                 fontSize: 16,
                 lineHeight: 24,
                 color: colors.inkPrimary,
+                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
                 ...(Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : {}),
               }}
             />

@@ -24,13 +24,11 @@ export function useIsWideViewport(): boolean {
 
 interface ScreenWrapperProps extends NativeSafeAreaViewProps {
   children: React.ReactNode;
-  className?: string;
   edges?: Edge[];
 }
 
 export default function ScreenWrapper({
   children,
-  className,
   edges = ['top', 'left', 'right'],
   style,
   ...props
@@ -40,7 +38,6 @@ export default function ScreenWrapper({
   return (
     <SafeAreaView
       edges={edges}
-      className={className}
       style={[
         {
           flex: 1,

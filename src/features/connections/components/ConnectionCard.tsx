@@ -122,8 +122,8 @@ export default function ConnectionCard({
                   height: 18,
                   borderRadius: radius.sharp,
                   position: 'absolute',
-                  right: -3,
-                  bottom: -3,
+                  right: 0,
+                  bottom: 0,
                   borderWidth: layout.borderWidth,
                   borderColor: colors.bgPrimary,
                 }}
@@ -269,6 +269,8 @@ export default function ConnectionCard({
         <Modal
           visible={pageModalVisible}
           transparent
+          statusBarTranslucent
+          navigationBarTranslucent
           animationType="slide"
           onRequestClose={() => setPageModalVisible(false)}
         >

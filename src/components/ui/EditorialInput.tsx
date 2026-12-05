@@ -71,6 +71,7 @@ export default function EditorialInput({
           accessibilityLabel={accessibilityLabel ?? label}
           placeholderTextColor={colors.inkFaint}
           selectionColor={colors.accent}
+          underlineColorAndroid="transparent"
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -84,11 +85,15 @@ export default function EditorialInput({
               flex: 1,
               minHeight: layout.touchMin - 2,
               paddingHorizontal: spacing.base,
-              paddingVertical: spacing.md,
+              paddingVertical: Platform.OS === 'android' ? 0 : spacing.md,
               fontFamily: fonts.bodyRegular,
               fontSize: 15,
               lineHeight: 20,
               color: colors.inkPrimary,
+              backgroundColor: 'transparent',
+              ...(Platform.OS === 'android'
+                ? { includeFontPadding: false, textAlignVertical: 'center' as const }
+                : {}),
               ...(Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : {}),
             },
             style,

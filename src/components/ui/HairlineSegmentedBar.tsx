@@ -21,6 +21,8 @@ export default function HairlineSegmentedBar<T extends string>({
   onChange,
   style,
 }: HairlineSegmentedBarProps<T>) {
+  const innerRadius = Math.max(radius.sharp - 1, 0);
+
   return (
     <View
       accessibilityRole="tablist"
@@ -32,13 +34,14 @@ export default function HairlineSegmentedBar<T extends string>({
           borderColor: colors.borderStrong,
           borderRadius: radius.sharp,
           backgroundColor: colors.bgPrimary,
-          overflow: 'hidden',
         },
         style,
       ]}
     >
       {options.map((option, index) => {
         const isActive = option.value === value;
+        const isFirst = index === 0;
+        const isLast = index === options.length - 1;
         const hasRightDivider = index < options.length - 1;
 
         return (
@@ -56,6 +59,10 @@ export default function HairlineSegmentedBar<T extends string>({
               justifyContent: 'center',
               gap: spacing.xs,
               paddingHorizontal: spacing.sm,
+              borderTopLeftRadius: isFirst ? innerRadius : 0,
+              borderBottomLeftRadius: isFirst ? innerRadius : 0,
+              borderTopRightRadius: isLast ? innerRadius : 0,
+              borderBottomRightRadius: isLast ? innerRadius : 0,
               backgroundColor: isActive
                 ? colors.inkPrimary
                 : pressed

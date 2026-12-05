@@ -39,10 +39,10 @@ export default function PlatformSelector({
           accessibilityRole="button"
           accessibilityLabel="Manage connections"
           onPress={() => router.push('/(tabs)/connections' as const)}
+          hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
           style={({ pressed }) => ({
-            minHeight: layout.touchMin,
+            paddingVertical: 2,
             justifyContent: 'center',
-            marginVertical: -12,
             opacity: pressed ? 0.65 : 1,
           })}
         >
@@ -195,10 +195,10 @@ export default function PlatformSelector({
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/(tabs)/connections' as const)}
+              hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
               style={({ pressed }) => ({
-                minHeight: layout.touchMin,
+                paddingVertical: 2,
                 justifyContent: 'center',
-                marginVertical: -12,
                 opacity: pressed ? 0.65 : 1,
               })}
             >

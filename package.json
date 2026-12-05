@@ -52,8 +52,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "dev": "expo start --port 3000",
-    "start": "expo start --port 3000",
+    "dev": "expo start",
+    "start": "expo start",
     "build": "expo export --platform web",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",

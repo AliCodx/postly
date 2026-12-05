@@ -28,7 +28,8 @@ export default function EditorialTopBar({
       style={[
         {
           height: layout.topBarHeight,
-          paddingHorizontal: spacing.screen,
+          paddingLeft: onBack ? spacing.sm : spacing.screen,
+          paddingRight: spacing.screen,
           backgroundColor: colors.bgPrimary,
           borderBottomWidth: layout.borderWidth,
           borderBottomColor:
@@ -58,7 +59,6 @@ export default function EditorialTopBar({
             style={({ pressed }) => ({
               minHeight: layout.touchMin,
               minWidth: layout.touchMin,
-              marginLeft: -spacing.md,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
