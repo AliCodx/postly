@@ -1,0 +1,28 @@
+# Supabase project configuration for Postly.
+# Every function verifies the Firebase ID token itself (see _shared/firebase-auth.ts),
+# so the gateway's Supabase-JWT check is disabled.
+
+project_id = "postly"
+
+[functions.auth-sync]
+verify_jwt = false
+
+[functions.oauth-start]
+verify_jwt = false
+
+# Public: protected by the single-use OAuth `state` value.
+[functions.oauth-callback]
+verify_jwt = false
+
+[functions.connection-disconnect]
+verify_jwt = false
+
+[functions.connection-select-page]
+verify_jwt = false
+
+[functions.publish-post]
+verify_jwt = false
+
+# Protected by the x-worker-secret header (called by pg_cron).
+[functions.publish-worker]
+verify_jwt = false

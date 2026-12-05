@@ -8,7 +8,18 @@ module.exports = {
   ],
   presets: [require("nativewind/preset")],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        alabaster: "#F6F3EC",
+        "alabaster-deep": "#ECE8DF",
+        "alabaster-subtle": "#EFECE4",
+        ink: "#171614",
+        "ink-muted": "#5C5852",
+        "ink-faint": "#8A847B",
+        burnt: "#B84014",
+        "burnt-pressed": "#9A330E",
+      },
+    },
   },
   plugins: [],
 };

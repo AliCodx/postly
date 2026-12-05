@@ -1,15 +1,10 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
-import { createClient } from '@supabase/supabase-js'
-import env from '../config/env'
+import { createClient } from '@supabase/supabase-js';
+import env from '../config/env';
+import { firebaseAuth } from './firebase';
 
-export const supabase = createClient(
-  env.supabaseUrl!,
-  env.supabaseKey!,
-  {
-    auth: {
-      storage: AsyncStorage,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,
-    },
-  })
+const supabaseUrl = env.supabaseUrl || 'https://placeholder.supabase.co';
+const supabaseKey = env.supabaseKey || 'placeholder-anon-key';
+
+export const supabase = createClient(supabaseUrl, supabaseKey, {
+  accessToken: async () => firebaseAuth?.currentUser?.getIdToken() ?? null,
+});

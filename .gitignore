@@ -32,6 +32,13 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+
+# Firebase app configuration files
+google-services.json
+GoogleService-Info.plist
+concise-voice-512217-q9-3ec44cb0f567.json
+*-firebase-adminsdk-*.json
 
 # typescript
 *.tsbuildinfo
@@ -42,3 +49,8 @@ example
 /ios
 /android
 .env
+
+# Supabase local secrets and temp files
+supabase/.env
+supabase/.temp
+build.log
