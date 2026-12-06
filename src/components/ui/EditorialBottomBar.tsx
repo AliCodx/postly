@@ -102,7 +102,7 @@ export default function EditorialBottomBar({
               <Pressable
                 key={route.key}
                 accessibilityRole="tab"
-                accessibilityState={isFocused ? { selected: true } : {}}
+                accessibilityState={{ selected: isFocused }}
                 accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
                 testID={options.tabBarButtonTestID}
                 onPress={onPress}

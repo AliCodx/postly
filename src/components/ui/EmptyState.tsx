@@ -51,6 +51,7 @@ export default function EmptyState({
       </View>
 
       <EditorialText
+        accessibilityRole="header"
         variant="h2"
         style={{ textAlign: 'center', marginBottom: spacing.sm }}
       >

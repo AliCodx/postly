@@ -7,6 +7,7 @@ import PlatformIcon from '@/components/ui/PlatformIcon';
 import type { PlatformMeta } from '@/constants/platforms';
 import type { PlatformConnection } from '@/features/connections/types/connection.types';
 import { colors, layout, radius, spacing } from '@/theme/tokens';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -15,6 +16,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,6 +51,7 @@ export default function ConnectionCard({
   const insets = useSafeAreaInsets();
   const [pageModalVisible, setPageModalVisible] = useState(false);
   const [switchingPageId, setSwitchingPageId] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | undefined>();
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
 
   const isActive = connection?.status === 'active';
@@ -66,12 +69,31 @@ export default function ConnectionCard({
     onDisconnect();
   };
 
+  const openPageModal = () => {
+    setPageError(undefined);
+    setPageModalVisible(true);
+  };
+
+  const closePageModal = () => {
+    setPageError(undefined);
+    setPageModalVisible(false);
+  };
+
   const handleChoosePage = async (pageId: string) => {
     if (!onSelectFacebookPage) return;
+    setPageError(undefined);
     setSwitchingPageId(pageId);
     try {
       await onSelectFacebookPage(pageId);
-      setPageModalVisible(false);
+      closePageModal();
+    } catch (e) {
+      setPageError(
+        getFriendlyErrorMessage(
+          e,
+          'Could not switch Facebook Page. Try again.',
+        ),
+      );
+      onDismissError?.();
     } finally {
       setSwitchingPageId(null);
     }
@@ -191,7 +213,7 @@ export default function ConnectionCard({
                 <EditorialOutlineButton
                   title="Switch page"
                   size="md"
-                  onPress={() => setPageModalVisible(true)}
+                  onPress={openPageModal}
                   style={{ flex: 1 }}
                 />
                 <EditorialOutlineButton
@@ -272,7 +294,7 @@ export default function ConnectionCard({
           statusBarTranslucent
           navigationBarTranslucent
           animationType="slide"
-          onRequestClose={() => setPageModalVisible(false)}
+          onRequestClose={closePageModal}
         >
           <View
             style={{
@@ -281,7 +303,14 @@ export default function ConnectionCard({
               backgroundColor: colors.overlay,
             }}
           >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close page selector"
+              onPress={closePageModal}
+              style={StyleSheet.absoluteFill}
+            />
             <View
+              accessibilityViewIsModal
               style={{
                 maxHeight: '75%',
                 backgroundColor: colors.bgPrimary,
@@ -309,7 +338,7 @@ export default function ConnectionCard({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Close page selector"
-                  onPress={() => setPageModalVisible(false)}
+                  onPress={closePageModal}
                   style={({ pressed }) => ({
                     minWidth: layout.touchMin,
                     minHeight: layout.touchMin,
@@ -333,6 +362,21 @@ export default function ConnectionCard({
                   Choose which Page Postly publishes to when Facebook is selected.
                 </EditorialText>
               </View>
+
+              {pageError ? (
+                <View
+                  style={{
+                    paddingHorizontal: spacing.screen,
+                    paddingBottom: spacing.md,
+                  }}
+                >
+                  <EditorialNotice
+                    tone="error"
+                    message={pageError}
+                    onDismiss={() => setPageError(undefined)}
+                  />
+                </View>
+              ) : null}
 
               <HairlineDivider />
 
@@ -422,7 +466,7 @@ export default function ConnectionCard({
               >
                 <EditorialOutlineButton
                   title="Close"
-                  onPress={() => setPageModalVisible(false)}
+                  onPress={closePageModal}
                 />
               </View>
             </View>

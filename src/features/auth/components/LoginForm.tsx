@@ -10,15 +10,17 @@ import ScreenWrapper from '@/components/ui/ScreenWrapper';
 import authService from '@/features/auth/services/auth-service';
 import type { LoginFormValues } from '@/features/auth/types/auth.types';
 import { colors, fonts, layout, spacing } from '@/theme/tokens';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -35,6 +37,7 @@ export default function LoginForm() {
     },
   });
 
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -50,7 +53,7 @@ export default function LoginForm() {
       router.replace('/(tabs)' as const);
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(getFriendlyErrorMessage(e, 'Could not sign in. Try again.'));
     } finally {
       setLoading(false);
     }
@@ -64,7 +67,7 @@ export default function LoginForm() {
       if (user) router.replace('/(tabs)' as const);
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(getFriendlyErrorMessage(e, 'Could not sign in. Try again.'));
     } finally {
       setGoogleLoading(false);
     }
@@ -107,7 +110,11 @@ export default function LoginForm() {
         >
           <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', flex: 1 }}>
             {/* Headline & 1-line subtitle */}
-            <EditorialText variant="display" style={{ marginBottom: spacing.sm }}>
+            <EditorialText
+              accessibilityRole="header"
+              variant="display"
+              style={{ marginBottom: spacing.sm }}
+            >
               Welcome back
             </EditorialText>
             <EditorialText variant="secondary" style={{ marginBottom: spacing.lg }}>
@@ -168,6 +175,9 @@ export default function LoginForm() {
                   autoCapitalize="none"
                   autoComplete="email"
                   keyboardType="email-address"
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   placeholder="name@example.com"
                   error={errors.email?.message}
                   containerStyle={{ marginBottom: spacing.base }}
@@ -188,6 +198,7 @@ export default function LoginForm() {
               }}
               render={({ field: { onChange, onBlur, value } }) => (
                 <EditorialInput
+                  ref={passwordRef}
                   label="Password"
                   labelRight={
                     <Pressable
@@ -215,6 +226,8 @@ export default function LoginForm() {
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoComplete="password"
+                  returnKeyType="go"
+                  onSubmitEditing={() => void handleSubmit(handleLogin)()}
                   placeholder="Enter your password"
                   error={errors.password?.message}
                   containerStyle={{ marginBottom: spacing.lg }}

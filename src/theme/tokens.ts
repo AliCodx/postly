@@ -9,7 +9,7 @@ export const colors = {
   // 30% Ink & Hairline Structure
   inkPrimary: '#171614',
   inkMuted: '#5C5852',
-  inkFaint: '#8A847B',
+  inkFaint: '#6A655E',
 
   borderHairline: 'rgba(23, 22, 20, 0.15)',
   borderStrong: '#171614',

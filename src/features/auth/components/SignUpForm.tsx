@@ -11,15 +11,17 @@ import authService from '@/features/auth/services/auth-service';
 import type { SignUpFormValues } from '@/features/auth/types/auth.types';
 import { colors, layout, spacing } from '@/theme/tokens';
 import { getPasswordHint } from '@/utils/editorial-helpers';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -36,6 +38,8 @@ export default function SignUpForm() {
     },
   });
 
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +53,9 @@ export default function SignUpForm() {
       router.replace('/(tabs)' as const);
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        getFriendlyErrorMessage(e, 'Could not create your account. Try again.'),
+      );
     } finally {
       setLoading(false);
     }
@@ -63,7 +69,9 @@ export default function SignUpForm() {
       if (user) router.replace('/(tabs)' as const);
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        getFriendlyErrorMessage(e, 'Could not create your account. Try again.'),
+      );
     } finally {
       setGoogleLoading(false);
     }
@@ -96,7 +104,11 @@ export default function SignUpForm() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', flex: 1 }}>
-            <EditorialText variant="display" style={{ marginBottom: spacing.sm }}>
+            <EditorialText
+              accessibilityRole="header"
+              variant="display"
+              style={{ marginBottom: spacing.sm }}
+            >
               Create account
             </EditorialText>
             <EditorialText variant="secondary" style={{ marginBottom: spacing.lg }}>
@@ -153,6 +165,9 @@ export default function SignUpForm() {
                   onBlur={onBlur}
                   autoCapitalize="words"
                   autoComplete="name"
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => emailRef.current?.focus()}
                   placeholder="Alex Rivers"
                   error={errors.name?.message}
                   containerStyle={{ marginBottom: spacing.base }}
@@ -172,6 +187,7 @@ export default function SignUpForm() {
               }}
               render={({ field: { onChange, onBlur, value } }) => (
                 <EditorialInput
+                  ref={emailRef}
                   label="Email"
                   value={value}
                   onChangeText={onChange}
@@ -179,6 +195,9 @@ export default function SignUpForm() {
                   autoCapitalize="none"
                   autoComplete="email"
                   keyboardType="email-address"
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   placeholder="name@example.com"
                   error={errors.email?.message}
                   containerStyle={{ marginBottom: spacing.base }}
@@ -198,6 +217,7 @@ export default function SignUpForm() {
               }}
               render={({ field: { onChange, onBlur, value } }) => (
                 <EditorialInput
+                  ref={passwordRef}
                   label="Password"
                   value={value}
                   onChangeText={onChange}
@@ -205,6 +225,8 @@ export default function SignUpForm() {
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoComplete="new-password"
+                  returnKeyType="go"
+                  onSubmitEditing={() => void handleSubmit(handleSignUp)()}
                   placeholder="At least 6 characters"
                   helperText={getPasswordHint(value)}
                   error={errors.password?.message}

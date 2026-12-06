@@ -58,47 +58,44 @@ export default function PostPreview({
       >
         {mediaUri ? (
           <View
-            style={{
-              borderRadius: radius.sharp,
-              borderWidth: layout.borderWidth,
-              borderColor: colors.borderHairline,
-              overflow: 'hidden',
-              backgroundColor: colors.inkPrimary,
-            }}
+            style={[
+              {
+                borderRadius: radius.sharp,
+                borderWidth: layout.borderWidth,
+                borderColor: colors.borderHairline,
+                overflow: 'hidden',
+                backgroundColor: colors.inkPrimary,
+              },
+              postType === 'short'
+                ? { width: '56%', aspectRatio: 9 / 16, alignSelf: 'center' }
+                : postType === 'video'
+                  ? { width: '100%', aspectRatio: 16 / 9 }
+                  : { width: '100%', aspectRatio: 4 / 3 },
+            ]}
           >
             <Image
               source={{ uri: mediaUri }}
-              style={{ width: '100%', height: 180 }}
+              style={{ width: '100%', height: '100%' }}
               contentFit="cover"
               transition={200}
             />
             {postType !== 'image' ? (
               <View
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
                 style={{
                   position: 'absolute',
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  left: 0,
+                  left: spacing.sm,
+                  bottom: spacing.sm,
+                  width: 28,
+                  height: 28,
+                  borderRadius: radius.sharp,
+                  backgroundColor: colors.inkPrimary,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: 'rgba(23, 22, 20, 0.25)',
                 }}
               >
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: radius.sharp,
-                    borderWidth: layout.borderWidth,
-                    borderColor: colors.bgPrimary,
-                    backgroundColor: colors.inkPrimary,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="play" size={18} color={colors.bgPrimary} />
-                </View>
+                <Ionicons name="play" size={14} color={colors.bgPrimary} />
               </View>
             ) : null}
           </View>

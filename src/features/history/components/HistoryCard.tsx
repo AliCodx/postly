@@ -30,7 +30,7 @@ function getSummaryStatus(post: PublishedPost): {
   isError: boolean;
 } {
   if (post.platforms.length === 0) {
-    return { label: 'Draft · Not published', isError: false };
+    return { label: 'Draft', isError: false };
   }
 
   const hasFailed = post.platforms.some((p) => p.status === 'failed');
@@ -60,11 +60,14 @@ export default function HistoryCard({ post, onPress }: HistoryCardProps) {
       ? typeMeta?.shortLabel ?? post.type
       : [typeMeta?.shortLabel ?? post.type, channelNames.join(', ')].join(' · ');
 
+  const displayCaption = post.caption.trim() || 'Untitled post';
+  const timeLabel = formatTime24h(post.createdAt);
+
   return (
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={post.caption || 'View post details'}
+        accessibilityLabel={`${displayCaption}, ${statusInfo.label}, ${timeLabel}`}
         onPress={() => onPress?.(post)}
         style={({ pressed }) => ({
           minHeight: 68,
@@ -114,21 +117,24 @@ export default function HistoryCard({ post, onPress }: HistoryCardProps) {
         {/* Center caption & single-line metadata */}
         <View style={{ flex: 1 }}>
           <EditorialText variant="bodyMedium" numberOfLines={2}>
-            {post.caption.trim() || 'Untitled post'}
+            {displayCaption}
           </EditorialText>
-          <EditorialText
-            variant="meta"
-            numberOfLines={1}
-            style={{ marginTop: 2 }}
-          >
-            {`${prefixMeta} · `}
+          <View style={{ flexDirection: 'row', marginTop: 2 }}>
             <EditorialText
               variant="meta"
               color={statusInfo.isError ? colors.accent : colors.inkMuted}
+              style={{ flexShrink: 0 }}
             >
               {statusInfo.label}
             </EditorialText>
-          </EditorialText>
+            <EditorialText
+              variant="meta"
+              numberOfLines={1}
+              style={{ flexShrink: 1 }}
+            >
+              {` · ${prefixMeta}`}
+            </EditorialText>
+          </View>
         </View>
 
         {/* Right mono timestamp + subtle chevron */}
@@ -140,7 +146,7 @@ export default function HistoryCard({ post, onPress }: HistoryCardProps) {
           }}
         >
           <EditorialText variant="mono" color={colors.inkMuted}>
-            {formatTime24h(post.createdAt)}
+            {timeLabel}
           </EditorialText>
           <Ionicons
             name="chevron-forward"

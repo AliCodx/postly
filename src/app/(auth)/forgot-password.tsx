@@ -3,6 +3,7 @@ import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   View,
 } from 'react-native';
@@ -17,6 +18,7 @@ import EditorialTopBar from '@/components/ui/EditorialTopBar';
 import ScreenWrapper from '@/components/ui/ScreenWrapper';
 import authService from '@/features/auth/services/auth-service';
 import { colors, layout, radius, spacing } from '@/theme/tokens';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 
 interface ForgotPasswordValues {
   email: string;
@@ -51,7 +53,9 @@ export default function ForgotPasswordScreen() {
       setSentToEmail(cleanEmail);
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        getFriendlyErrorMessage(e, 'Could not send the reset email. Try again.'),
+      );
     } finally {
       setLoading(false);
     }
@@ -67,7 +71,9 @@ export default function ForgotPasswordScreen() {
       setResentNotice('A new reset link has been sent.');
     } catch (e) {
       console.error(e);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        getFriendlyErrorMessage(e, 'Could not send the reset email. Try again.'),
+      );
     } finally {
       setResending(false);
     }
@@ -122,7 +128,11 @@ export default function ForgotPasswordScreen() {
                   />
                 </View>
 
-                <EditorialText variant="display" style={{ marginBottom: spacing.sm }}>
+                <EditorialText
+                  accessibilityRole="header"
+                  variant="display"
+                  style={{ marginBottom: spacing.sm }}
+                >
                   Check your inbox
                 </EditorialText>
                 <EditorialText variant="secondary" style={{ marginBottom: spacing.lg }}>
@@ -177,10 +187,37 @@ export default function ForgotPasswordScreen() {
                     onPress={() => router.replace('/(auth)/login' as const)}
                   />
                 </View>
+
+                <View style={{ marginTop: spacing.lg, alignItems: 'center' }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Use a different email"
+                    onPress={() => {
+                      setSentToEmail(null);
+                      setResentNotice(null);
+                      setError(undefined);
+                    }}
+                    style={({ pressed }) => ({
+                      minHeight: layout.touchMin,
+                      paddingHorizontal: spacing.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: pressed ? 0.65 : 1,
+                    })}
+                  >
+                    <EditorialText variant="label" color={colors.accent}>
+                      Use a different email
+                    </EditorialText>
+                  </Pressable>
+                </View>
               </View>
             ) : (
               <View>
-                <EditorialText variant="display" style={{ marginBottom: spacing.sm }}>
+                <EditorialText
+                  accessibilityRole="header"
+                  variant="display"
+                  style={{ marginBottom: spacing.sm }}
+                >
                   Reset password
                 </EditorialText>
                 <EditorialText variant="secondary" style={{ marginBottom: spacing.lg }}>
@@ -215,6 +252,8 @@ export default function ForgotPasswordScreen() {
                       autoCapitalize="none"
                       autoComplete="email"
                       keyboardType="email-address"
+                      returnKeyType="send"
+                      onSubmitEditing={() => void handleSubmit(handleSendReset)()}
                       placeholder="name@example.com"
                       error={errors.email?.message}
                       containerStyle={{ marginBottom: spacing.lg }}

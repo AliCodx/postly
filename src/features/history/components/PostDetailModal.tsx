@@ -8,6 +8,7 @@ import { getPlatformById, POST_TYPES } from '@/constants/platforms';
 import type { PublishedPost } from '@/features/posts/types/post.types';
 import { colors, layout, radius, spacing } from '@/theme/tokens';
 import type { PublishStatus } from '@/types/global.types';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -18,6 +19,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,7 +28,7 @@ interface PostDetailModalProps {
   post: PublishedPost | null;
   visible: boolean;
   onClose: () => void;
-  onDelete?: (id: string) => void;
+  onDelete?: (id: string) => Promise<void>;
   onRetry?: (postId: string, targetIds: string[]) => Promise<void>;
 }
 
@@ -66,11 +68,15 @@ export default function PostDetailModal({
   onRetry,
 }: PostDetailModalProps) {
   const [retrying, setRetrying] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [actionError, setActionError] = useState<string | undefined>();
   const insets = useSafeAreaInsets();
 
   if (!post) return null;
+
+  const isDraft = post.platforms.length === 0;
+  const composeActionLabel = isDraft ? 'Open in Compose' : 'Duplicate';
 
   const failedTargetIds = post.platforms
     .filter((pp) => pp.status === 'failed' && typeof pp.id === 'string')
@@ -83,14 +89,32 @@ export default function PostDetailModal({
   };
 
   const handleDuplicate = () => {
+    const nextParams = {
+      type: post.type,
+      caption: post.caption,
+      from: String(Date.now()),
+    };
     handleClose();
-    router.push('/(tabs)' as const);
+    router.push({
+      pathname: '/(tabs)',
+      params: nextParams,
+    } as never);
   };
 
-  const handleDeleteConfirmed = () => {
+  const handleDeleteConfirmed = async () => {
     if (!onDelete) return;
-    onDelete(post.id);
-    handleClose();
+    setActionError(undefined);
+    setDeleting(true);
+    try {
+      await onDelete(post.id);
+      handleClose();
+    } catch (e) {
+      setActionError(
+        getFriendlyErrorMessage(e, 'Could not delete this post. Try again.'),
+      );
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleRetryFailed = async () => {
@@ -101,7 +125,10 @@ export default function PostDetailModal({
       await onRetry(post.id, failedTargetIds);
     } catch (e) {
       setActionError(
-        e instanceof Error ? e.message : 'Could not retry failed channels.',
+        getFriendlyErrorMessage(
+          e,
+          'Could not retry the failed channels. Try again.',
+        ),
       );
     } finally {
       setRetrying(false);
@@ -131,7 +158,14 @@ export default function PostDetailModal({
           backgroundColor: colors.overlay,
         }}
       >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close details"
+          onPress={handleClose}
+          style={StyleSheet.absoluteFill}
+        />
         <View
+          accessibilityViewIsModal
           style={{
             maxHeight: '86%',
             backgroundColor: colors.bgPrimary,
@@ -368,12 +402,14 @@ export default function PostDetailModal({
                 <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                   <EditorialOutlineButton
                     title="Cancel"
+                    disabled={deleting}
                     onPress={() => setConfirmingDelete(false)}
                     style={{ flex: 1 }}
                   />
                   <EditorialPrimaryButton
                     title="Delete record"
-                    onPress={handleDeleteConfirmed}
+                    loading={deleting}
+                    onPress={() => void handleDeleteConfirmed()}
                     style={{ flex: 1 }}
                   />
                 </View>
@@ -393,7 +429,7 @@ export default function PostDetailModal({
                     style={{ flex: 1 }}
                   />
                   <EditorialOutlineButton
-                    title="New post"
+                    title={composeActionLabel}
                     onPress={handleDuplicate}
                     style={{ flex: 1 }}
                   />
@@ -418,7 +454,7 @@ export default function PostDetailModal({
                 ) : null}
 
                 <EditorialPrimaryButton
-                  title="New post"
+                  title={composeActionLabel}
                   onPress={handleDuplicate}
                   style={{ flex: 1 }}
                 />

@@ -14,13 +14,64 @@ import EditorialText from '@/components/ui/EditorialText';
 import EditorialTopBar from '@/components/ui/EditorialTopBar';
 import HairlineDivider from '@/components/ui/HairlineDivider';
 import ScreenWrapper from '@/components/ui/ScreenWrapper';
-import { PLATFORMS } from '@/constants/platforms';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import authService from '@/features/auth/services/auth-service';
 import { useConnections } from '@/features/connections/hooks/useConnections';
 import { useHistory } from '@/features/history/hooks/useHistory';
 import { colors, fonts, layout, radius, spacing } from '@/theme/tokens';
 import { getInitials } from '@/utils/editorial-helpers';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
+
+function StatTile({
+  value,
+  label,
+  accessibilityLabel,
+  accessibilityHint,
+  onPress,
+  color,
+  showRightBorder = false,
+}: {
+  value: string | number;
+  label: string;
+  accessibilityLabel: string;
+  accessibilityHint: string;
+  onPress: () => void;
+  color?: string;
+  showRightBorder?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 84,
+        paddingHorizontal: spacing.screen,
+        paddingVertical: spacing.base,
+        borderRightWidth: showRightBorder ? layout.borderWidth : 0,
+        borderRightColor: colors.borderHairline,
+        backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
+      })}
+    >
+      <EditorialText variant="monoStat" color={color}>
+        {value}
+      </EditorialText>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.xs,
+          marginTop: spacing.xs,
+        }}
+      >
+        <EditorialText variant="meta">{label}</EditorialText>
+        <Ionicons name="chevron-forward" size={14} color={colors.inkFaint} />
+      </View>
+    </Pressable>
+  );
+}
 
 export default function ProfileScreen() {
   const { user, loading: authLoading } = useAuth();
@@ -83,7 +134,7 @@ export default function ProfileScreen() {
     } catch (e) {
       console.error('Sign out error:', e);
       setSignOutError(
-        e instanceof Error ? e.message : 'Could not sign out. Please try again.',
+        getFriendlyErrorMessage(e, 'Could not sign out. Try again.'),
       );
       setSigningOut(false);
     }
@@ -178,149 +229,56 @@ export default function ProfileScreen() {
               borderBottomColor: colors.borderHairline,
             }}
           >
-            <Pressable
-              accessibilityRole="button"
+            <StatTile
+              value={historyLoading ? '—' : stats.totalPosts}
+              label="Total posts"
               accessibilityLabel={`Total posts: ${stats.totalPosts}`}
+              accessibilityHint="Opens History"
               onPress={() => router.push('/(tabs)/history' as const)}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 84,
-                paddingHorizontal: spacing.screen,
-                paddingVertical: spacing.base,
-                borderRightWidth: layout.borderWidth,
-                borderRightColor: colors.borderHairline,
-                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-              })}
-            >
-              <EditorialText variant="monoStat">
-                {historyLoading ? '—' : stats.totalPosts}
-              </EditorialText>
-              <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
-                Total posts
-              </EditorialText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              showRightBorder
+            />
+            <StatTile
+              value={connectionsLoading ? '—' : stats.connectedCount}
+              label="Connected channels"
               accessibilityLabel={`Connected channels: ${stats.connectedCount}`}
+              accessibilityHint="Opens Connections"
               onPress={() => router.push('/(tabs)/connections' as const)}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 84,
-                paddingHorizontal: spacing.screen,
-                paddingVertical: spacing.base,
-                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-              })}
-            >
-              <EditorialText variant="monoStat">
-                {connectionsLoading ? '—' : stats.connectedCount}
-              </EditorialText>
-              <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
-                Connected channels
-              </EditorialText>
-            </Pressable>
+            />
           </View>
 
           <View style={{ flexDirection: 'row' }}>
-            <Pressable
-              accessibilityRole="button"
+            <StatTile
+              value={historyLoading ? '—' : stats.draftCount}
+              label="Saved drafts"
               accessibilityLabel={`Saved drafts: ${stats.draftCount}`}
-              onPress={() => router.push('/(tabs)/history' as const)}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 84,
-                paddingHorizontal: spacing.screen,
-                paddingVertical: spacing.base,
-                borderRightWidth: layout.borderWidth,
-                borderRightColor: colors.borderHairline,
-                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-              })}
-            >
-              <EditorialText variant="monoStat">
-                {historyLoading ? '—' : stats.draftCount}
-              </EditorialText>
-              <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
-                Saved drafts
-              </EditorialText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              accessibilityHint="Opens History"
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/history',
+                  params: { status: 'draft' },
+                } as never)
+              }
+              showRightBorder
+            />
+            <StatTile
+              value={historyLoading ? '—' : stats.failedCount}
+              label="Failed targets"
               accessibilityLabel={`Failed targets: ${stats.failedCount}`}
-              onPress={() => router.push('/(tabs)/history' as const)}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 84,
-                paddingHorizontal: spacing.screen,
-                paddingVertical: spacing.base,
-                backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-              })}
-            >
-              <EditorialText
-                variant="monoStat"
-                color={
-                  !historyLoading && stats.failedCount > 0
-                    ? colors.accent
-                    : colors.inkPrimary
-                }
-              >
-                {historyLoading ? '—' : stats.failedCount}
-              </EditorialText>
-              <EditorialText variant="meta" style={{ marginTop: spacing.xs }}>
-                Failed targets
-              </EditorialText>
-            </Pressable>
+              accessibilityHint="Opens History"
+              color={
+                !historyLoading && stats.failedCount > 0
+                  ? colors.accent
+                  : colors.inkPrimary
+              }
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/history',
+                  params: { status: 'failed' },
+                } as never)
+              }
+            />
           </View>
         </View>
-
-        {/* Clean hairline preference rows */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Connected channels"
-          onPress={() => router.push('/(tabs)/connections' as const)}
-          style={({ pressed }) => ({
-            minHeight: 58,
-            paddingHorizontal: spacing.screen,
-            paddingVertical: spacing.md,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-          })}
-        >
-          <View style={{ flex: 1 }}>
-            <EditorialText variant="bodyMedium">Connected channels</EditorialText>
-            <EditorialText variant="meta">
-              {`${stats.connectedCount} of ${PLATFORMS.length} linked`}
-            </EditorialText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
-        </Pressable>
-
-        <HairlineDivider />
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Publish history"
-          onPress={() => router.push('/(tabs)/history' as const)}
-          style={({ pressed }) => ({
-            minHeight: 58,
-            paddingHorizontal: spacing.screen,
-            paddingVertical: spacing.md,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: pressed ? colors.bgSubtle : colors.bgPrimary,
-          })}
-        >
-          <View style={{ flex: 1 }}>
-            <EditorialText variant="bodyMedium">Publish history</EditorialText>
-            <EditorialText variant="meta">
-              Review past posts and retries
-            </EditorialText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
-        </Pressable>
-
-        <HairlineDivider />
 
         {hasPasswordProvider ? (
           <>

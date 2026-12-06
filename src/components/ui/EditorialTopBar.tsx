@@ -70,7 +70,7 @@ export default function EditorialTopBar({
         ) : left ? (
           left
         ) : title ? (
-          <EditorialText variant="h2" numberOfLines={1}>
+          <EditorialText accessibilityRole="header" variant="h2" numberOfLines={1}>
             {title}
           </EditorialText>
         ) : null}

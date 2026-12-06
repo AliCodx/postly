@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PublishedPost } from '@/features/posts/types/post.types';
 import historyService from '@/features/history/services/history-service';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 
 export function useHistory() {
   const [posts, setPosts] = useState<PublishedPost[]>([]);
@@ -23,7 +24,9 @@ export function useHistory() {
       .catch((e) => {
         console.error('Failed to fetch history:', e);
         if (mounted) {
-          setError(e instanceof Error ? e.message : 'Failed to load publish history.');
+          setError(
+            getFriendlyErrorMessage(e, 'Could not load your publish history.'),
+          );
           setLoading(false);
         }
       });
@@ -48,7 +51,9 @@ export function useHistory() {
       setPosts(data);
     } catch (e) {
       console.error('Failed to refresh history:', e);
-      setError(e instanceof Error ? e.message : 'Failed to refresh publish history.');
+      setError(
+        getFriendlyErrorMessage(e, 'Could not refresh your publish history.'),
+      );
     } finally {
       setRefreshing(false);
     }
@@ -60,6 +65,7 @@ export function useHistory() {
       setPosts((prev) => prev.filter((p) => p.id !== id));
     } catch (e) {
       console.error('Failed to delete post:', e);
+      throw e;
     }
   }, []);
 

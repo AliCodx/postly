@@ -1,7 +1,16 @@
 import { useState, useCallback } from 'react';
+import { getPlatformById } from '@/constants/platforms';
 import type { PlatformId, PostType } from '@/types/global.types';
 import type { PostDraft } from '@/features/posts/types/post.types';
 import postService from '@/features/posts/services/post-service';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
+
+export interface FormatChangeResult {
+  removedPlatforms: PlatformId[];
+  clearedMedia: boolean;
+}
+
+const isVideoPostType = (type: PostType) => type !== 'image';
 
 export function useCreatePost() {
   const [postType, setPostType] = useState<PostType>('image');
@@ -29,6 +38,52 @@ export function useCreatePost() {
         : [...prev, platformId],
     );
   }, []);
+
+  const clearError = useCallback(() => {
+    setError(undefined);
+  }, []);
+
+  const changePostType = useCallback(
+    (next: PostType): FormatChangeResult => {
+      if (next === postType) {
+        return { removedPlatforms: [], clearedMedia: false };
+      }
+
+      const removedPlatforms = selectedPlatforms.filter(
+        (id) => !getPlatformById(id)?.supportedTypes.includes(next),
+      );
+      if (removedPlatforms.length > 0) {
+        setSelectedPlatforms((prev) =>
+          prev.filter((id) => getPlatformById(id)?.supportedTypes.includes(next)),
+        );
+      }
+
+      let clearedMedia = false;
+      if (mediaUri && isVideoPostType(postType) !== isVideoPostType(next)) {
+        setMediaUri(undefined);
+        setMediaMime(undefined);
+        setMediaSize(undefined);
+        clearedMedia = true;
+      }
+
+      setPostType(next);
+      return { removedPlatforms, clearedMedia };
+    },
+    [mediaUri, postType, selectedPlatforms],
+  );
+
+  const loadFromPost = useCallback(
+    ({ type, caption: nextCaption }: { type: PostType; caption: string }) => {
+      setPostType(type);
+      setCaption(nextCaption);
+      setSelectedPlatforms([]);
+      setMediaUri(undefined);
+      setMediaMime(undefined);
+      setMediaSize(undefined);
+      setError(undefined);
+    },
+    [],
+  );
 
   const resetForm = useCallback(() => {
     setPostType('image');
@@ -71,7 +126,12 @@ export function useCreatePost() {
       resetForm();
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        getFriendlyErrorMessage(
+          e,
+          'Could not publish your post. Check your connection and try again.',
+        ),
+      );
       return false;
     } finally {
       setIsPublishing(false);
@@ -88,7 +148,7 @@ export function useCreatePost() {
 
   return {
     postType,
-    setPostType,
+    changePostType,
     caption,
     setCaption,
     selectedPlatforms,
@@ -96,10 +156,11 @@ export function useCreatePost() {
     mediaUri,
     mediaMime,
     mediaSize,
-    setMediaUri,
     setMedia,
     isPublishing,
     error,
+    clearError,
+    loadFromPost,
     publish,
     resetForm,
   };

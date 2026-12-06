@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   Platform,
   TextInput,
@@ -11,6 +11,7 @@ import EditorialText from '@/components/ui/EditorialText';
 import { colors, fonts, layout, radius, spacing } from '@/theme/tokens';
 
 interface EditorialInputProps extends TextInputProps {
+  ref?: Ref<ComponentRef<typeof TextInput>>;
   label?: string;
   labelRight?: ReactNode;
   error?: string;
@@ -20,6 +21,7 @@ interface EditorialInputProps extends TextInputProps {
 }
 
 export default function EditorialInput({
+  ref,
   label,
   labelRight,
   error,
@@ -68,6 +70,7 @@ export default function EditorialInput({
         }}
       >
         <TextInput
+          ref={ref}
           accessibilityLabel={accessibilityLabel ?? label}
           placeholderTextColor={colors.inkFaint}
           selectionColor={colors.accent}

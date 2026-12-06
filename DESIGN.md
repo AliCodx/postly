@@ -11,7 +11,7 @@ Postly uses a minimal, human-friendly **Swiss editorial** design system across a
 | Subtle surface / input | `colors.bgSubtle` | `#EFECE4` | Input fill, preview blocks, date section headers |
 | Primary ink | `colors.inkPrimary` | `#171614` | Headlines, body copy, strong dividers, active outlines, dark badges |
 | Muted ink | `colors.inkMuted` | `#5C5852` | Subtitles, secondary labels (WCAG AA >= 4.5:1 on `#F6F3EC`) |
-| Faint ink | `colors.inkFaint` | `#8A847B` | Placeholders, timestamps, faint metadata |
+| Faint ink | `colors.inkFaint` | `#6A655E` | Placeholders, timestamps, faint metadata (WCAG AA >= 4.5:1 on all surfaces) |
 | Hairline border | `colors.borderHairline` | `rgba(23, 22, 20, 0.15)` | 1px horizontal row dividers & input default borders |
 | Strong border | `colors.borderStrong` | `#171614` | 1px major section rules, segmented bar frames, outline buttons |
 | Single accent | `colors.accent` | `#B84014` | Primary CTAs, active bottom tab top indicator, links, inline errors |

@@ -11,7 +11,7 @@ import { useHistory } from '@/features/history/hooks/useHistory';
 import { colors, layout, spacing } from '@/theme/tokens';
 import type { PostType } from '@/types/global.types';
 import { groupPostsByDate } from '@/utils/editorial-helpers';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,6 +24,10 @@ import {
 type FilterType = 'all' | PostType;
 
 export default function HistoryList() {
+  const { status } = useLocalSearchParams<{ status?: string }>();
+  const statusFilter =
+    status === 'failed' || status === 'draft' ? status : null;
+
   const { posts, loading, refreshing, error, refresh, deletePost, retryTargets } =
     useHistory();
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
@@ -35,13 +39,30 @@ export default function HistoryList() {
   );
 
   const filteredPosts = useMemo(() => {
-    if (selectedFilter === 'all') return posts;
-    return posts.filter((p) => p.type === selectedFilter);
-  }, [posts, selectedFilter]);
+    const byType =
+      selectedFilter === 'all'
+        ? posts
+        : posts.filter((p) => p.type === selectedFilter);
+    if (statusFilter === 'draft') {
+      return byType.filter((p) => p.platforms.length === 0);
+    }
+    if (statusFilter === 'failed') {
+      return byType.filter((p) =>
+        p.platforms.some((t) => t.status === 'failed'),
+      );
+    }
+    return byType;
+  }, [posts, selectedFilter, statusFilter]);
 
   const sections = useMemo(() => groupPostsByDate(filteredPosts), [filteredPosts]);
 
-  const countLabel = `${posts.length} ${posts.length === 1 ? 'post' : 'posts'}`;
+  const hasActiveFilter = selectedFilter !== 'all' || statusFilter !== null;
+  const displayedCount = hasActiveFilter ? filteredPosts.length : posts.length;
+  const countLabel = `${displayedCount} ${displayedCount === 1 ? 'post' : 'posts'}`;
+
+  const clearStatusFilter = () => {
+    router.setParams({ status: undefined } as never);
+  };
 
   if (loading) {
     return (
@@ -92,6 +113,37 @@ export default function HistoryList() {
           ]}
         />
       </View>
+
+      {statusFilter ? (
+        <View
+          style={{
+            paddingHorizontal: spacing.screen,
+            paddingBottom: spacing.sm,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <EditorialText variant="label">
+            {statusFilter === 'failed'
+              ? 'Showing failed posts'
+              : 'Showing saved drafts'}
+          </EditorialText>
+          <Pressable
+            accessibilityRole="button"
+            onPress={clearStatusFilter}
+            style={({ pressed }) => ({
+              minHeight: layout.touchMin,
+              justifyContent: 'center',
+              opacity: pressed ? 0.65 : 1,
+            })}
+          >
+            <EditorialText variant="label" color={colors.accent}>
+              Show all
+            </EditorialText>
+          </Pressable>
+        </View>
+      ) : null}
 
       <HairlineDivider variant="strong" />
 
@@ -178,24 +230,42 @@ export default function HistoryList() {
               : { paddingBottom: spacing.xl }
           }
           ListEmptyComponent={
-            <EmptyState
-              icon="time-outline"
-              title="No posts yet"
-              message={
-                selectedFilter === 'all'
-                  ? 'Posts and drafts you create will appear here grouped by date.'
-                  : `No ${selectedFilter} posts found in your history.`
-              }
-              actionLabel={selectedFilter === 'all' ? 'Create post' : 'Show all posts'}
-              actionVariant={selectedFilter === 'all' ? 'primary' : 'outline'}
-              onAction={() => {
-                if (selectedFilter === 'all') {
-                  router.push('/(tabs)' as const);
-                } else {
-                  setSelectedFilter('all');
+            statusFilter ? (
+              <EmptyState
+                icon="time-outline"
+                title={
+                  statusFilter === 'failed'
+                    ? 'No failed posts'
+                    : 'No saved drafts'
                 }
-              }}
-            />
+                message="Nothing here right now."
+                actionLabel="Show all posts"
+                actionVariant="outline"
+                onAction={() => {
+                  clearStatusFilter();
+                  setSelectedFilter('all');
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon="time-outline"
+                title="No posts yet"
+                message={
+                  selectedFilter === 'all'
+                    ? 'Posts and drafts you create will appear here grouped by date.'
+                    : `No ${selectedFilter} posts found in your history.`
+                }
+                actionLabel={selectedFilter === 'all' ? 'Create post' : 'Show all posts'}
+                actionVariant={selectedFilter === 'all' ? 'primary' : 'outline'}
+                onAction={() => {
+                  if (selectedFilter === 'all') {
+                    router.push('/(tabs)' as const);
+                  } else {
+                    setSelectedFilter('all');
+                  }
+                }}
+              />
+            )
           }
           refreshControl={
             <RefreshControl

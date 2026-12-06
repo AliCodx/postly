@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { PlatformConnection } from '@/features/connections/types/connection.types';
 import type { PlatformId } from '@/types/global.types';
 import connectionService from '@/features/connections/services/connection-service';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 
 export function useConnections() {
   const [connections, setConnections] = useState<PlatformConnection[]>([]);
@@ -32,7 +33,12 @@ export function useConnections() {
         console.log('Failed to fetch connections:', e);
         if (mounted) {
           setErrorPlatform(null);
-          setError(e instanceof Error ? e.message : String(e));
+          setError(
+            getFriendlyErrorMessage(
+              e,
+              'Could not load your channels. Pull down to try again.',
+            ),
+          );
           setLoading(false);
         }
       });
@@ -57,7 +63,10 @@ export function useConnections() {
       const data = await connectionService.getConnections();
       setConnections(data);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = getFriendlyErrorMessage(
+        e,
+        'Could not load your channels. Pull down to try again.',
+      );
       console.log('Failed to refresh connections:', e);
       setErrorPlatform(null);
       setError(msg);
@@ -73,7 +82,10 @@ export function useConnections() {
     try {
       return await connectionService.connect(platformId);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = getFriendlyErrorMessage(
+        e,
+        'Could not connect this channel. Try again.',
+      );
       console.log('Failed to connect:', e);
       setErrorPlatform(platformId);
       setError(msg);
@@ -83,19 +95,27 @@ export function useConnections() {
     }
   }, []);
 
-  const disconnect = useCallback(async (connectionId: string) => {
-    setError(null);
-    setErrorPlatform(null);
-    try {
-      await connectionService.disconnect(connectionId);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.log('Failed to disconnect:', e);
+  const disconnect = useCallback(
+    async (connectionId: string) => {
+      setError(null);
       setErrorPlatform(null);
-      setError(msg);
-      throw e;
-    }
-  }, []);
+      try {
+        await connectionService.disconnect(connectionId);
+      } catch (e) {
+        const msg = getFriendlyErrorMessage(
+          e,
+          'Could not disconnect this channel. Try again.',
+        );
+        console.log('Failed to disconnect:', e);
+        setErrorPlatform(
+          connections.find((c) => c.id === connectionId)?.platformId ?? null,
+        );
+        setError(msg);
+        throw e;
+      }
+    },
+    [connections],
+  );
 
   const selectFacebookPage = useCallback(async (pageId: string) => {
     setError(null);
@@ -103,7 +123,10 @@ export function useConnections() {
     try {
       await connectionService.selectFacebookPage(pageId);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = getFriendlyErrorMessage(
+        e,
+        'Could not switch Facebook Page. Try again.',
+      );
       console.log('Failed to switch Facebook Page:', e);
       setErrorPlatform('facebook');
       setError(msg);

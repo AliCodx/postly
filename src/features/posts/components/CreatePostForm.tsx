@@ -1,9 +1,10 @@
 import EditorialNotice from '@/components/ui/EditorialNotice';
+import EditorialOutlineButton from '@/components/ui/EditorialOutlineButton';
 import EditorialPrimaryButton from '@/components/ui/EditorialPrimaryButton';
 import EditorialText from '@/components/ui/EditorialText';
 import EditorialTopBar from '@/components/ui/EditorialTopBar';
 import HairlineDivider from '@/components/ui/HairlineDivider';
-import { useAuth } from '@/features/auth/hooks/useAuth';
+import { getPlatformById, POST_TYPES } from '@/constants/platforms';
 import { useConnections } from '@/features/connections/hooks/useConnections';
 import PlatformSelector from '@/features/posts/components/PlatformSelector';
 import PostPreview from '@/features/posts/components/PostPreview';
@@ -11,13 +12,14 @@ import PostTypeSelector from '@/features/posts/components/PostTypeSelector';
 import { useCreatePost } from '@/features/posts/hooks/useCreatePost';
 import postService from '@/features/posts/services/post-service';
 import { colors, fonts, layout, radius, spacing } from '@/theme/tokens';
-import type { PlatformId } from '@/types/global.types';
-import { getEffectiveCharLimit, getInitials } from '@/utils/editorial-helpers';
+import type { PlatformId, PostType } from '@/types/global.types';
+import { getEffectiveCharLimit } from '@/utils/editorial-helpers';
+import { getFriendlyErrorMessage } from '@/utils/error-messages';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -28,20 +30,28 @@ import {
   View,
 } from 'react-native';
 
-const PRESET_HASHTAGS = [
-  '#viral',
-  '#reels',
-  '#shorts',
-  '#trending',
-  '#creator',
-  '#postly',
-];
+const FORMAT_HASHTAGS: Record<PostType, string[]> = {
+  image: ['#photo', '#creator', '#postly'],
+  short: ['#shorts', '#reels', '#creator', '#postly'],
+  video: ['#video', '#creator', '#postly'],
+};
+
+function joinNamesWithAnd(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+}
 
 export default function CreatePostForm() {
-  const { user } = useAuth();
+  const params = useLocalSearchParams<{
+    type?: string;
+    caption?: string;
+    from?: string;
+  }>();
+
   const {
     postType,
-    setPostType,
+    changePostType,
     caption,
     setCaption,
     selectedPlatforms,
@@ -52,17 +62,28 @@ export default function CreatePostForm() {
     setMedia,
     isPublishing,
     error,
+    clearError,
+    loadFromPost,
     publish,
     resetForm,
   } = useCreatePost();
 
   const { connections } = useConnections();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
   const [pickingMedia, setPickingMedia] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [captionFocused, setCaptionFocused] = useState(false);
-  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [submitMode, setSubmitMode] = useState<'publish' | 'draft' | null>(null);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | undefined>();
+  const [consumedKey, setConsumedKey] = useState<string | null>(null);
+  const [pendingPrefill, setPendingPrefill] = useState<{
+    type: PostType;
+    caption: string;
+  } | null>(null);
 
   const connectedPlatformIds = connections
     .filter((c) => c.status === 'active')
@@ -78,38 +99,83 @@ export default function CreatePostForm() {
     caption.trim() || mediaUri || selectedPlatforms.length > 0,
   );
 
-  const displayName =
-    user?.displayName?.trim() || user?.email?.split('@')[0] || 'Creator';
-  const initials = getInitials(user?.displayName, user?.email);
+  const prefillKey = typeof params.from === 'string' ? params.from : null;
+  const validParamType = POST_TYPES.find((t) => t.id === params.type)?.id;
+  if (prefillKey && prefillKey !== consumedKey && validParamType) {
+    setConsumedKey(prefillKey);
+    const nextPrefill = {
+      type: validParamType,
+      caption: typeof params.caption === 'string' ? params.caption : '',
+    };
+    if (hasContent) {
+      setPendingPrefill(nextPrefill);
+    } else {
+      loadFromPost(nextPrefill);
+      setSubmitMode(null);
+      setSuccessMessage(null);
+      setLocalError(undefined);
+      setConfirmingDiscard(false);
+      setInfoNotice(
+        'Caption and format copied. Attach media and choose channels to publish.',
+      );
+    }
+  }
 
   const captionError = isOverLimit
     ? `Caption exceeds the ${minCharLimit.toLocaleString()}-character limit for your selected channels.`
-    : attemptedSubmit && !caption.trim()
-      ? 'Enter a caption before publishing.'
+    : submitMode && !caption.trim()
+      ? submitMode === 'publish'
+        ? 'Enter a caption before publishing.'
+        : 'Enter a caption before saving a draft.'
       : undefined;
 
   const mediaError =
-    attemptedSubmit && !mediaUri
-      ? 'Attach a photo or video before publishing.'
+    submitMode && !mediaUri
+      ? submitMode === 'publish'
+        ? 'Attach a photo or video before publishing.'
+        : 'Attach a photo or video before saving a draft.'
       : undefined;
 
   const platformError =
-    attemptedSubmit && selectedPlatforms.length === 0
+    submitMode === 'publish' && selectedPlatforms.length === 0
       ? 'Select at least one connected channel.'
       : undefined;
 
-  const addMediaToolbarLabel =
-    postType === 'image'
-      ? '+ Photo'
-      : postType === 'short'
-        ? '+ Short'
-        : '+ Video';
+  const captionTokens = useMemo(
+    () => caption.toLowerCase().split(/\s+/).filter(Boolean),
+    [caption],
+  );
+
+  const presetTags = FORMAT_HASHTAGS[postType];
 
   const handleAddHashtag = (tag: string) => {
+    if (captionTokens.includes(tag.toLowerCase())) return;
     setCaption((prev) => {
+      const existing = prev.toLowerCase().split(/\s+/).filter(Boolean);
+      if (existing.includes(tag.toLowerCase())) return prev;
       const trimmed = prev.trim();
       return trimmed ? `${trimmed} ${tag}` : tag;
     });
+  };
+
+  const handleFormatChange = (next: PostType) => {
+    const { removedPlatforms, clearedMedia } = changePostType(next);
+    if (removedPlatforms.length === 0 && !clearedMedia) {
+      return;
+    }
+
+    const label = POST_TYPES.find((t) => t.id === next)?.label ?? next;
+    const parts = [`Switched to ${label}.`];
+    if (removedPlatforms.length > 0) {
+      const names = joinNamesWithAnd(
+        removedPlatforms.map((id) => getPlatformById(id)?.name ?? id),
+      );
+      parts.push(`Removed ${names} (not available for ${label} posts).`);
+    }
+    if (clearedMedia) {
+      parts.push("Attached media was removed because it doesn't match this format.");
+    }
+    setInfoNotice(parts.join(' '));
   };
 
   const handlePickMedia = async () => {
@@ -142,9 +208,10 @@ export default function CreatePostForm() {
   };
 
   const handlePublish = async () => {
-    setAttemptedSubmit(true);
+    setSubmitMode('publish');
     setSuccessMessage(null);
     setLocalError(undefined);
+    setConfirmingDiscard(false);
 
     if (isOverLimit) {
       return;
@@ -152,15 +219,17 @@ export default function CreatePostForm() {
 
     const ok = await publish();
     if (ok) {
-      setAttemptedSubmit(false);
+      setSubmitMode(null);
+      setInfoNotice(null);
       setSuccessMessage('Post queued and publishing to your selected channels.');
     }
   };
 
   const handleSaveDraft = async () => {
-    setAttemptedSubmit(true);
+    setSubmitMode('draft');
     setLocalError(undefined);
     setSuccessMessage(null);
+    setConfirmingDiscard(false);
 
     if (!caption.trim() || !mediaUri) {
       return;
@@ -180,11 +249,14 @@ export default function CreatePostForm() {
         { publishNow: false },
       );
       resetForm();
-      setAttemptedSubmit(false);
+      setSubmitMode(null);
+      setInfoNotice(null);
       setSuccessMessage('Saved as a draft in your history.');
     } catch (e) {
       console.error(e);
-      setLocalError(e instanceof Error ? e.message : 'Failed to save draft.');
+      setLocalError(
+        getFriendlyErrorMessage(e, 'Could not save your draft. Try again.'),
+      );
     } finally {
       setSavingDraft(false);
     }
@@ -192,9 +264,29 @@ export default function CreatePostForm() {
 
   const handleClear = () => {
     resetForm();
-    setAttemptedSubmit(false);
+    setSubmitMode(null);
+    setConfirmingDiscard(false);
     setLocalError(undefined);
     setSuccessMessage(null);
+    setInfoNotice(null);
+  };
+
+  const handleRequestDiscard = () => {
+    setConfirmingDiscard(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const handleApplyPendingPrefill = () => {
+    if (!pendingPrefill) return;
+    loadFromPost(pendingPrefill);
+    setSubmitMode(null);
+    setConfirmingDiscard(false);
+    setLocalError(undefined);
+    setSuccessMessage(null);
+    setInfoNotice(
+      'Caption and format copied. Attach media and choose channels to publish.',
+    );
+    setPendingPrefill(null);
   };
 
   const bannerError = localError || error;
@@ -211,7 +303,7 @@ export default function CreatePostForm() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cancel draft"
-              onPress={handleClear}
+              onPress={handleRequestDiscard}
               disabled={isPublishing || savingDraft}
               style={({ pressed }) => ({
                 minHeight: layout.touchMin,
@@ -232,7 +324,11 @@ export default function CreatePostForm() {
             </EditorialText>
           )
         }
-        center={<EditorialText variant="title">New post</EditorialText>}
+        center={
+          <EditorialText accessibilityRole="header" variant="title">
+            New post
+          </EditorialText>
+        }
         right={
           <EditorialPrimaryButton
             title="Publish"
@@ -249,6 +345,7 @@ export default function CreatePostForm() {
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{
             paddingHorizontal: spacing.screen,
@@ -258,58 +355,60 @@ export default function CreatePostForm() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Author / audience row */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: spacing.md,
-              paddingBottom: spacing.md,
-            }}
-          >
+          {confirmingDiscard && hasContent ? (
             <View
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
+                backgroundColor: colors.bgSubtle,
+                borderWidth: layout.borderWidth,
+                borderColor: colors.borderStrong,
+                borderRadius: radius.sharp,
+                padding: spacing.md,
                 gap: spacing.md,
-                flex: 1,
+                marginBottom: spacing.base,
               }}
             >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: radius.sharp,
-                  backgroundColor: colors.inkPrimary,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <EditorialText
-                  variant="label"
-                  color={colors.bgPrimary}
-                  style={{ fontFamily: fonts.headingBold }}
-                >
-                  {initials}
-                </EditorialText>
-              </View>
-              <View style={{ flex: 1 }}>
-                <EditorialText variant="bodyMedium" numberOfLines={1}>
-                  {displayName}
-                </EditorialText>
-                <EditorialText variant="meta" numberOfLines={1}>
-                  Cross-channel post
-                </EditorialText>
+              <EditorialText variant="secondary">
+                Discard this post? Your caption, media, and channel picks will be cleared.
+              </EditorialText>
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <EditorialOutlineButton
+                  title="Keep editing"
+                  onPress={() => setConfirmingDiscard(false)}
+                  style={{ flex: 1 }}
+                />
+                <EditorialPrimaryButton
+                  title="Discard"
+                  onPress={handleClear}
+                  style={{ flex: 1 }}
+                />
               </View>
             </View>
+          ) : null}
 
-            <EditorialText variant="mono" color={colors.inkMuted}>
-              {`${selectedPlatforms.length} selected`}
-            </EditorialText>
-          </View>
-
-          <HairlineDivider style={{ marginBottom: spacing.base }} />
+          {pendingPrefill ? (
+            <EditorialNotice
+              tone="info"
+              message="You have an unsaved post. Replace it with the copied caption?"
+              onDismiss={() => setPendingPrefill(null)}
+              action={
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleApplyPendingPrefill}
+                  style={({ pressed }) => ({
+                    minHeight: layout.touchMin,
+                    justifyContent: 'center',
+                    alignSelf: 'flex-start',
+                    opacity: pressed ? 0.65 : 1,
+                  })}
+                >
+                  <EditorialText variant="label" color={colors.accent}>
+                    Replace
+                  </EditorialText>
+                </Pressable>
+              }
+              style={{ marginBottom: spacing.base }}
+            />
+          ) : null}
 
           {successMessage ? (
             <EditorialNotice
@@ -332,17 +431,29 @@ export default function CreatePostForm() {
             />
           ) : null}
 
+          {infoNotice ? (
+            <EditorialNotice
+              tone="info"
+              message={infoNotice}
+              onDismiss={() => setInfoNotice(null)}
+              style={{ marginBottom: spacing.base }}
+            />
+          ) : null}
+
           {showBannerError && bannerError ? (
             <EditorialNotice
               tone="error"
               message={bannerError}
-              onDismiss={() => setLocalError(undefined)}
+              onDismiss={() => {
+                setLocalError(undefined);
+                clearError();
+              }}
               style={{ marginBottom: spacing.base }}
             />
           ) : null}
 
           {/* Post format */}
-          <PostTypeSelector selected={postType} onSelect={setPostType} />
+          <PostTypeSelector selected={postType} onSelect={handleFormatChange} />
 
           <HairlineDivider style={{ marginBottom: spacing.base }} />
 
@@ -396,6 +507,7 @@ export default function CreatePostForm() {
               <EditorialText
                 variant="meta"
                 color={colors.accent}
+                accessibilityLiveRegion="polite"
                 style={{ marginTop: spacing.xs }}
               >
                 {captionError}
@@ -415,23 +527,31 @@ export default function CreatePostForm() {
               <EditorialText variant="meta" color={colors.inkMuted}>
                 Quick tags:
               </EditorialText>
-              {PRESET_HASHTAGS.map((tag) => (
-                <Pressable
-                  key={tag}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${tag}`}
-                  onPress={() => handleAddHashtag(tag)}
-                  style={({ pressed }) => ({
-                    minHeight: layout.touchMin,
-                    justifyContent: 'center',
-                    opacity: pressed ? 0.55 : 1,
-                  })}
-                >
-                  <EditorialText variant="label" color={colors.inkPrimary}>
-                    {tag}
-                  </EditorialText>
-                </Pressable>
-              ))}
+              {presetTags.map((tag) => {
+                const isAdded = captionTokens.includes(tag.toLowerCase());
+                return (
+                  <Pressable
+                    key={tag}
+                    accessibilityRole="button"
+                    accessibilityLabel={isAdded ? `${tag} added` : `Add ${tag}`}
+                    accessibilityState={{ disabled: isAdded }}
+                    disabled={isAdded}
+                    onPress={() => handleAddHashtag(tag)}
+                    style={({ pressed }) => ({
+                      minHeight: layout.touchMin,
+                      justifyContent: 'center',
+                      opacity: pressed && !isAdded ? 0.55 : 1,
+                    })}
+                  >
+                    <EditorialText
+                      variant="label"
+                      color={isAdded ? colors.inkMuted : colors.inkPrimary}
+                    >
+                      {tag}
+                    </EditorialText>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
 
@@ -538,7 +658,9 @@ export default function CreatePostForm() {
                         : 'Add video'}
                   </EditorialText>
                   <EditorialText variant="meta">
-                    Max 50 MB · JPG, PNG, MP4, MOV
+                    {postType === 'image'
+                      ? 'Max 50 MB · JPG, PNG'
+                      : 'Max 50 MB · MP4, MOV'}
                   </EditorialText>
                 </View>
                 <Ionicons name="add" size={20} color={colors.inkPrimary} />
@@ -549,6 +671,7 @@ export default function CreatePostForm() {
               <EditorialText
                 variant="meta"
                 color={colors.accent}
+                accessibilityLiveRegion="polite"
                 style={{ marginTop: spacing.xs }}
               >
                 {mediaError}
@@ -589,50 +712,27 @@ export default function CreatePostForm() {
             justifyContent: 'space-between',
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.base }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={addMediaToolbarLabel}
-              onPress={() => void handlePickMedia()}
-              disabled={pickingMedia || isPublishing}
-              style={({ pressed }) => ({
-                minHeight: layout.touchMin,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.xs,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <Ionicons
-                name={postType === 'image' ? 'image-outline' : 'videocam-outline'}
-                size={18}
-                color={colors.inkPrimary}
-              />
-              <EditorialText variant="label">{addMediaToolbarLabel}</EditorialText>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Save draft"
-              onPress={() => void handleSaveDraft()}
-              disabled={savingDraft || isPublishing}
-              style={({ pressed }) => ({
-                minHeight: layout.touchMin,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.xs,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              {savingDraft ? (
-                <ActivityIndicator size="small" color={colors.inkPrimary} />
-              ) : (
-                <EditorialText variant="label" color={colors.inkMuted}>
-                  Save draft
-                </EditorialText>
-              )}
-            </Pressable>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Save draft"
+            onPress={() => void handleSaveDraft()}
+            disabled={savingDraft || isPublishing}
+            style={({ pressed }) => ({
+              minHeight: layout.touchMin,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.xs,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            {savingDraft ? (
+              <ActivityIndicator size="small" color={colors.inkPrimary} />
+            ) : (
+              <EditorialText variant="label" color={colors.inkMuted}>
+                Save draft
+              </EditorialText>
+            )}
+          </Pressable>
 
           <EditorialText
             variant="mono"

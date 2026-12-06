@@ -2,12 +2,21 @@ import EditorialNotice from '@/components/ui/EditorialNotice';
 import EditorialText from '@/components/ui/EditorialText';
 import HairlineDivider from '@/components/ui/HairlineDivider';
 import PlatformIcon from '@/components/ui/PlatformIcon';
-import { PLATFORMS } from '@/constants/platforms';
+import { PLATFORMS, POST_TYPES } from '@/constants/platforms';
 import { colors, layout, radius, spacing } from '@/theme/tokens';
 import type { PlatformId, PostType } from '@/types/global.types';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
+
+function formatSupportedTypes(types: PostType[]): string {
+  const labels = types.map(
+    (type) => POST_TYPES.find((t) => t.id === type)?.label ?? type,
+  );
+  if (labels.length <= 1) return labels[0] ?? '';
+  if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+  return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
+}
 
 interface PlatformSelectorProps {
   postType: PostType;
@@ -64,13 +73,17 @@ export default function PlatformSelector({
           const isSelected = selected.includes(platform.id);
           const canSelect = isConnected && isSupported;
 
+          const noteSuffix = platform.publishNote
+            ? ` · ${platform.publishNote}`
+            : '';
+
           const statusLine = !isSupported
-            ? `Unavailable for ${postType} posts`
+            ? `${formatSupportedTypes(platform.supportedTypes)} only`
             : !isConnected
               ? 'Not connected · Tap to link'
               : isSelected
-                ? `Selected · Max ${platform.charLimit.toLocaleString()} chars`
-                : `Ready · Max ${platform.charLimit.toLocaleString()} chars`;
+                ? `Selected · Max ${platform.charLimit.toLocaleString()} chars${noteSuffix}`
+                : `Ready · Max ${platform.charLimit.toLocaleString()} chars${noteSuffix}`;
 
           return (
             <View key={platform.id}>
@@ -136,11 +149,7 @@ export default function PlatformSelector({
                   </View>
                 </View>
 
-                {!isSupported ? (
-                  <EditorialText variant="meta" color={colors.inkMuted}>
-                    Unsupported
-                  </EditorialText>
-                ) : !isConnected ? (
+                {!isSupported ? null : !isConnected ? (
                   <EditorialText variant="label" color={colors.accent}>
                     Connect
                   </EditorialText>
@@ -181,6 +190,7 @@ export default function PlatformSelector({
         <EditorialText
           variant="meta"
           color={colors.accent}
+          accessibilityLiveRegion="polite"
           style={{ marginTop: spacing.sm }}
         >
           {error}

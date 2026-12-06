@@ -9,6 +9,8 @@ export interface PlatformMeta {
   supportedTypes: PostType[];
   /** Maximum caption length in characters */
   charLimit: number;
+  /** Optional concise publishing caveat */
+  publishNote?: string;
 }
 
 export const PLATFORMS: PlatformMeta[] = [
@@ -32,6 +34,7 @@ export const PLATFORMS: PlatformMeta[] = [
     color: colors.inkPrimary,
     supportedTypes: ['short', 'video'],
     charLimit: 5000,
+    publishNote: 'Posts as private',
   },
   {
     id: 'tiktok',
@@ -39,6 +42,7 @@ export const PLATFORMS: PlatformMeta[] = [
     color: colors.inkPrimary,
     supportedTypes: ['short', 'video'],
     charLimit: 2200,
+    publishNote: 'Posts as private',
   },
 ];
 
